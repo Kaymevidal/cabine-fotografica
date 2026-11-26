@@ -238,7 +238,7 @@
         ctx.fill();
         ctx.restore();
         vinheta(ctx, l, a, 0.42);
-        assinatura(ctx, l, a, 'Natal no Jazz', CREME, Math.min(l, a) / 40);
+        assinatura(ctx, l, a, 'Natal no Jess Burger', CREME, Math.min(l, a) / 40);
       },
     },
     {
@@ -250,7 +250,7 @@
         const e = Math.max(10, Math.min(l, a) / 34);
         vinheta(ctx, l, a, 0.6);
         moldura(ctx, l, a, e, VERMELHO);
-        assinatura(ctx, l, a, 'Natal no Jazz · 2026', CREME);
+        assinatura(ctx, l, a, 'Natal no Jess Burger · 2026', CREME);
       },
     },
     {
@@ -271,7 +271,7 @@
         ctx.fillStyle = '#2a2420';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('Natal no Jazz — 2026', l / 2, a - rodape / 2);
+        ctx.fillText('Natal no Jess Burger — 2026', l / 2, a - rodape / 2);
         ctx.restore();
       },
     },

@@ -1,4 +1,4 @@
-# Natal no Jazz — cabine de fotos para totem
+# Natal no Jess Burger — cabine de fotos para totem
 
 Sistema para totem de evento: o telão mostra um QR Code, a pessoa lê com o celular,
 tira uma foto com efeito de Natal e a foto entra na hora no slide do totem.
@@ -96,7 +96,7 @@ dependências. Depois disso roda offline.
 **O navegador do celular só libera a câmera em `localhost` ou em `https`.**
 Em `http://192.168.x.x` a câmera não abre. Há duas saídas:
 
-**1. Certificado local (rede do Jazz, sem internet)**
+**1. Certificado local (rede da Jess Burger, sem internet)**
 
 ```bash
 npm run certificado      # precisa do OpenSSL instalado

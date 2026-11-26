@@ -25,7 +25,7 @@ prompt = no
 
 [dn]
 CN = ${config.IP_REDE}
-O = Natal no Jazz
+O = Natal no Jess Burger
 
 [v3]
 subjectAltName = @nomes

@@ -132,7 +132,7 @@
       return falharCamera(
         window.isSecureContext
           ? 'Este navegador não libera a câmera para páginas da web.'
-          : 'O navegador só libera a câmera em endereço seguro (https). Avise o pessoal do Jazz.'
+          : 'O navegador só libera a câmera em endereço seguro (https). Avise o pessoal da Jess Burger.'
       );
     }
     try {
@@ -367,15 +367,15 @@
     const bytes = atob(base64);
     const buffer = new Uint8Array(bytes.length);
     for (let i = 0; i < bytes.length; i += 1) buffer[i] = bytes.charCodeAt(i);
-    return new File([buffer], `natal-no-jazz-${Date.now()}.jpg`, { type: 'image/jpeg' });
+    return new File([buffer], `natal-no-jess-burger-${Date.now()}.jpg`, { type: 'image/jpeg' });
   }
 
   async function compartilhar() {
     const arquivo = arquivoDaFoto();
     const dados = {
       files: [arquivo],
-      title: 'Natal no Jazz',
-      text: 'Minha foto do Natal no Jazz \u{1F384}',
+      title: 'Natal no Jess Burger',
+      text: 'Minha foto do Natal no Jess Burger \u{1F384}',
     };
 
     if (navigator.canShare?.(dados)) {
@@ -396,7 +396,7 @@
   function baixar() {
     const link = document.createElement('a');
     link.href = estado.dataUrl;
-    link.download = `natal-no-jazz-${Date.now()}.jpg`;
+    link.download = `natal-no-jess-burger-${Date.now()}.jpg`;
     document.body.appendChild(link);
     link.click();
     link.remove();

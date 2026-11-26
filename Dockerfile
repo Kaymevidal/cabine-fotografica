@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------------------
-# Natal no Jazz — imagem unica, o npm install acontece aqui dentro.
+# Natal no Jess Burger — imagem unica, o npm install acontece aqui dentro.
 # Quem roda o container nao precisa ter Node nem npm na maquina.
 # ---------------------------------------------------------------------------
 FROM node:22-alpine

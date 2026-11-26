@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Natal no Jazz - Totem (Docker)
+title Natal no Jess Burger - Totem (Docker)
 cd /d "%~dp0"
 
 set "ENDERECO=http://localhost:3000/totem/"

@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Natal no Jazz - Totem
+title Natal no Jess Burger - Totem
 cd /d "%~dp0"
 
 set "PORTA=3000"

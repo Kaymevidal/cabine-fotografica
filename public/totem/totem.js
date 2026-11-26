@@ -1,5 +1,5 @@
 /* ===========================================================================
-   Telão do Natal no Jazz.
+   Telão do Natal no Jess Burger.
 
    Dois modos, mesmo arquivo:
    - servidor do totem  -> Socket.IO, a foto chega no instante em que é enviada
