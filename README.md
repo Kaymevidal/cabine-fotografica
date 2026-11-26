@@ -40,6 +40,10 @@ cp .env.example .env     # ajuste o nome do evento e a senha do painel
 npm start
 ```
 
+No Windows, dá para pular o terminal: dê dois cliques em **`iniciar-totem.bat`**.
+Ele instala as dependências na primeira vez, sobe o servidor e abre o Chrome em
+tela cheia já no totem.
+
 | Tela | Endereço | Onde abrir |
 | --- | --- | --- |
 | Totem | `http://localhost:3000/totem/` | no PC ligado ao telão, em tela cheia (F11) |
