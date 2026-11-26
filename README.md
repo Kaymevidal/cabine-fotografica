@@ -53,6 +53,39 @@ tela cheia já no totem.
 O QR Code é gerado sozinho com o IP da máquina na rede. Se for usar um domínio ou
 túnel, preencha `PUBLIC_URL` no `.env`.
 
+## Rodando com Docker
+
+O `npm install` acontece dentro do container — a máquina do totem não precisa
+ter Node nem npm, só o Docker.
+
+```bash
+docker compose up -d --build
+```
+
+No Windows, dê dois cliques em **`iniciar-docker.bat`**.
+
+**Um ajuste obrigatório antes de subir:** o container não enxerga o IP do PC, então
+o QR Code sairia errado. Abra o `docker-compose.yml` e troque o `PUBLIC_URL` pelo
+IP da máquina do totem na rede:
+
+```yaml
+PUBLIC_URL: "http://192.168.0.100:3000"
+```
+
+Descubra o IP com `ipconfig` (procure "Endereço IPv4").
+
+A pasta `fotos/` fica montada no PC, então as fotos da noite não se perdem se o
+container reiniciar. Comandos do dia a dia:
+
+```bash
+docker compose logs -f     # acompanhar
+docker compose restart     # reiniciar
+docker compose down        # parar
+```
+
+O build precisa de internet na primeira vez, para baixar a imagem do Node e as
+dependências. Depois disso roda offline.
+
 ## HTTPS — leia antes do evento
 
 **O navegador do celular só libera a câmera em `localhost` ou em `https`.**

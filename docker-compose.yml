@@ -1,0 +1,22 @@
+services:
+  natal:
+    build: .
+    image: natal-jazz:1.0
+    container_name: natal-jazz
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      NOME_EVENTO: "Natal no Jazz"
+      SENHA_PAINEL: "jazz2026"
+      MAX_FOTOS_SLIDE: "60"
+      SEGUNDOS_POR_FOTO: "6"
+      # Endereco que vai dentro do QR Code. O container nao enxerga o IP da
+      # maquina, entao aqui e obrigatorio: troque pelo IP do PC do totem.
+      PUBLIC_URL: "http://192.168.0.100:3000"
+    volumes:
+      # as fotos ficam na pasta fotos/ do PC, nao somem se o container reiniciar
+      - ./fotos:/app/fotos
+      # certificado https, se voce gerar um (o servidor usa sozinho)
+      - ./certs:/app/certs:ro

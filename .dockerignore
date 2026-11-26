@@ -1,0 +1,11 @@
+node_modules
+fotos/*
+!fotos/.gitkeep
+certs
+.git
+.gitignore
+.env
+*.zip
+*.log
+README.md
+iniciar-totem.bat
