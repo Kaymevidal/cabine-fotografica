@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070d16" />
+  <link rel="icon" href="/assets/favicon.png" type="image/png" />
+  <title>Natal no Jazz — Tire sua foto</title>
+  <link rel="stylesheet" href="cabine.css" />
+</head>
+<body>
+
+<!-- ============================ 1. boas-vindas ============================ -->
+<section class="tela tela-ativa" id="telaInicio">
+  <div class="inicio">
+    <div class="inicio-arvore">&#127876;</div>
+    <p class="inicio-tag">Feliz Natal</p>
+    <h1 id="tituloEvento">Natal no Jazz</h1>
+    <p class="inicio-texto">
+      Tire uma foto com efeito de Natal. Ela aparece no telão na mesma hora
+      e você pode compartilhar no seu Instagram.
+    </p>
+    <button class="botao botao-grande" id="btnComecar">Tirar minha foto</button>
+    <p class="inicio-aviso">A foto fica no telão durante o evento.</p>
+  </div>
+</section>
+
+<!-- ============================== 2. câmera ============================== -->
+<section class="tela" id="telaCamera">
+  <div class="visor">
+    <canvas id="palco"></canvas>
+    <video id="video" playsinline muted autoplay></video>
+
+    <div class="contagem" id="contagem"></div>
+    <div class="flash" id="flash"></div>
+
+    <button class="botao-icone botao-virar" id="btnVirar" title="Trocar câmera">&#128260;</button>
+    <p class="dica-adesivo" id="dicaAdesivo">Arraste o adesivo. Dois dedos giram e mudam o tamanho. Toque duas vezes para tirar.</p>
+  </div>
+
+  <div class="controles">
+    <div class="trilha" id="trilhaEfeitos"></div>
+
+    <div class="linha-adesivos">
+      <button class="chip-adesivo chip-limpar" id="btnLimparAdesivos">&#10005; limpar</button>
+      <div class="trilha trilha-adesivos" id="trilhaAdesivos"></div>
+    </div>
+
+    <div class="acoes-camera">
+      <button class="disparo" id="btnDisparo" aria-label="Tirar foto"><span></span></button>
+    </div>
+  </div>
+</section>
+
+<!-- ============================= 3. conferir ============================= -->
+<section class="tela" id="telaConferir">
+  <div class="conferir">
+    <img id="previa" alt="Sua foto" />
+    <div class="conferir-acoes">
+      <button class="botao botao-secundario" id="btnRefazer">Tirar outra</button>
+      <button class="botao" id="btnEnviar">Enviar pro telão</button>
+    </div>
+    <p class="erro" id="erroEnvio"></p>
+  </div>
+</section>
+
+<!-- ============================== 4. pronto ============================== -->
+<section class="tela" id="telaPronto">
+  <div class="pronto">
+    <div class="pronto-check">&#10004;</div>
+    <h2>Sua foto está no telão!</h2>
+    <p class="pronto-texto">Olhe para o totem — ela entrou na frente da fila.</p>
+    <img id="previaPronto" alt="Sua foto" />
+
+    <div class="pronto-acoes">
+      <button class="botao" id="btnCompartilhar">Compartilhar no Instagram</button>
+      <button class="botao botao-secundario" id="btnBaixar">Salvar no celular</button>
+      <button class="botao botao-fantasma" id="btnNovamente">Tirar outra foto</button>
+    </div>
+
+    <p class="pronto-dica" id="dicaInstagram">
+      No menu que abrir, escolha Instagram &rarr; Stories ou Feed.
+    </p>
+  </div>
+</section>
+
+<!-- ============================ erro de câmera ============================ -->
+<section class="tela" id="telaErroCamera">
+  <div class="inicio">
+    <div class="inicio-arvore">&#128247;</div>
+    <h1>Não consegui abrir a câmera</h1>
+    <p class="inicio-texto" id="motivoErroCamera"></p>
+    <label class="botao botao-grande" for="arquivoFoto">Usar a câmera do celular</label>
+    <input type="file" id="arquivoFoto" accept="image/*" capture="user" hidden />
+    <p class="inicio-aviso">Você tira a foto pelo aplicativo da câmera e aplica o efeito aqui.</p>
+  </div>
+</section>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="efeitos.js"></script>
+<script src="cabine.js"></script>
+</body>
+</html>

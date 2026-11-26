@@ -1,0 +1,461 @@
+/* ===========================================================================
+   Cabine — câmera do celular, efeito natalino ao vivo e envio para o totem.
+   =========================================================================== */
+(() => {
+  'use strict';
+
+  const { EFEITOS, ADESIVOS, desenharAdesivo } = window.Natal;
+
+  // tamanho final da foto (retrato, bom para Stories e para o telão)
+  const LARGURA = 1080;
+  const ALTURA = 1440;
+
+  const el = (id) => document.getElementById(id);
+
+  const telas = {
+    inicio: el('telaInicio'),
+    camera: el('telaCamera'),
+    conferir: el('telaConferir'),
+    pronto: el('telaPronto'),
+    erroCamera: el('telaErroCamera'),
+  };
+
+  const palco = el('palco');
+  const ctx = palco.getContext('2d');
+  const video = el('video');
+
+  const estado = {
+    efeito: EFEITOS[0],
+    adesivos: [],
+    fonte: null,          // { tipo: 'video' | 'imagem', elemento }
+    camera: 'user',
+    stream: null,
+    espelhar: true,
+    rodando: false,
+    dataUrl: null,
+    enviando: false,
+  };
+
+  // ------------------------------------------------------------------ telas
+  function mostrar(nome) {
+    Object.values(telas).forEach((t) => t.classList.remove('tela-ativa'));
+    telas[nome].classList.add('tela-ativa');
+  }
+
+  // ------------------------------------------------------------- desenho
+  /** desenha a fonte cobrindo o quadro inteiro, sem distorcer (estilo cover) */
+  function desenharFonte(contexto, largura, altura) {
+    const fonte = estado.fonte;
+    if (!fonte) return;
+
+    const elemento = fonte.elemento;
+    const lo = fonte.tipo === 'video' ? elemento.videoWidth : elemento.naturalWidth;
+    const ao = fonte.tipo === 'video' ? elemento.videoHeight : elemento.naturalHeight;
+    if (!lo || !ao) return;
+
+    const escala = Math.max(largura / lo, altura / ao);
+    const l = lo * escala;
+    const a = ao * escala;
+    const x = (largura - l) / 2;
+    const y = (altura - a) / 2;
+
+    contexto.save();
+    if (estado.espelhar && fonte.tipo === 'video') {
+      contexto.translate(largura, 0);
+      contexto.scale(-1, 1);
+    }
+    contexto.filter = estado.efeito.filtro || 'none';
+    contexto.drawImage(elemento, x, y, l, a);
+    contexto.restore();
+  }
+
+  function compor(contexto, largura, altura, tempo) {
+    contexto.clearRect(0, 0, largura, altura);
+    contexto.fillStyle = '#000';
+    contexto.fillRect(0, 0, largura, altura);
+    desenharFonte(contexto, largura, altura);
+    contexto.filter = 'none';
+    estado.efeito.desenhar(contexto, largura, altura, tempo);
+    estado.adesivos.forEach((a) => desenharAdesivo(contexto, a, largura, altura));
+  }
+
+  function laco(tempo) {
+    if (!estado.rodando) return;
+    compor(ctx, palco.width, palco.height, tempo);
+    requestAnimationFrame(laco);
+  }
+
+  function dimensionarPalco() {
+    palco.width = LARGURA;
+    palco.height = ALTURA;
+    ajustarTamanhoVisual();
+  }
+
+  function ajustarTamanhoVisual() {
+    const visor = palco.parentElement;
+    const disponivelL = visor.clientWidth;
+    const disponivelA = visor.clientHeight;
+    const escala = Math.min(disponivelL / LARGURA, disponivelA / ALTURA);
+    palco.style.width = `${Math.floor(LARGURA * escala)}px`;
+    palco.style.height = `${Math.floor(ALTURA * escala)}px`;
+  }
+  window.addEventListener('resize', ajustarTamanhoVisual);
+
+  // ------------------------------------------------------------- câmera
+  async function abrirCamera(facing = 'user') {
+    pararCamera();
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: facing,
+        width: { ideal: 1440 },
+        height: { ideal: 1920 },
+      },
+      audio: false,
+    });
+    estado.stream = stream;
+    estado.camera = facing;
+    estado.espelhar = facing === 'user';
+    video.srcObject = stream;
+    await video.play();
+    estado.fonte = { tipo: 'video', elemento: video };
+  }
+
+  function pararCamera() {
+    if (estado.stream) {
+      estado.stream.getTracks().forEach((t) => t.stop());
+      estado.stream = null;
+    }
+  }
+
+  async function comecar() {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      return falharCamera(
+        window.isSecureContext
+          ? 'Este navegador não libera a câmera para páginas da web.'
+          : 'O navegador só libera a câmera em endereço seguro (https). Avise o pessoal do Jazz.'
+      );
+    }
+    try {
+      mostrar('camera');
+      dimensionarPalco();
+      await abrirCamera('user');
+      estado.rodando = true;
+      requestAnimationFrame(laco);
+      piscarDica();
+    } catch (erro) {
+      const motivos = {
+        NotAllowedError: 'Você não permitiu o acesso à câmera. Dá para usar o aplicativo da câmera do celular.',
+        NotFoundError: 'Não encontrei nenhuma câmera neste aparelho.',
+        NotReadableError: 'A câmera está ocupada por outro aplicativo. Feche e tente de novo.',
+      };
+      falharCamera(motivos[erro.name] || `Deu erro ao abrir a câmera (${erro.name || 'desconhecido'}).`);
+    }
+  }
+
+  function falharCamera(motivo) {
+    el('motivoErroCamera').textContent = motivo;
+    mostrar('erroCamera');
+  }
+
+  // ------------------------------------------------------- efeitos (chips)
+  function montarEfeitos() {
+    const trilha = el('trilhaEfeitos');
+    trilha.innerHTML = '';
+    EFEITOS.forEach((efeito, indice) => {
+      const botao = document.createElement('button');
+      botao.className = `chip${indice === 0 ? ' escolhido' : ''}`;
+      botao.innerHTML = `<span class="chip-icone">${efeito.icone}</span><span>${efeito.nome}</span>`;
+      botao.addEventListener('click', () => {
+        estado.efeito = efeito;
+        trilha.querySelectorAll('.chip').forEach((c) => c.classList.remove('escolhido'));
+        botao.classList.add('escolhido');
+      });
+      trilha.appendChild(botao);
+    });
+  }
+
+  function montarAdesivos() {
+    const trilha = el('trilhaAdesivos');
+    trilha.innerHTML = '';
+    ADESIVOS.forEach((adesivo) => {
+      const botao = document.createElement('button');
+      botao.className = `chip-adesivo${adesivo.texto ? ' texto' : ''}`;
+      botao.textContent = adesivo.rotulo;
+      botao.addEventListener('click', () => {
+        estado.adesivos.push({
+          ...adesivo,
+          x: 0.5,
+          y: 0.32 + Math.random() * 0.12,
+          escala: 1,
+          giro: 0,
+        });
+        piscarDica();
+      });
+      trilha.appendChild(botao);
+    });
+    el('btnLimparAdesivos').addEventListener('click', () => { estado.adesivos = []; });
+  }
+
+  let timerDica = null;
+  function piscarDica() {
+    const dica = el('dicaAdesivo');
+    dica.classList.add('aparece');
+    clearTimeout(timerDica);
+    timerDica = setTimeout(() => dica.classList.remove('aparece'), 4200);
+  }
+
+  // ------------------------------------------- arrastar / girar adesivos
+  (function ligarToques() {
+    const ponteiros = new Map();
+    let alvo = null;
+    let inicio = null;
+    let ultimoToque = 0;
+
+    function paraPalco(evento) {
+      const caixa = palco.getBoundingClientRect();
+      return {
+        x: (evento.clientX - caixa.left) / caixa.width,
+        y: (evento.clientY - caixa.top) / caixa.height,
+      };
+    }
+
+    function adesivoEm(ponto) {
+      // do mais novo para o mais antigo: o de cima ganha
+      for (let i = estado.adesivos.length - 1; i >= 0; i -= 1) {
+        const a = estado.adesivos[i];
+        const raio = 0.14 * a.escala;
+        const dx = (a.x - ponto.x);
+        const dy = (a.y - ponto.y) * (ALTURA / LARGURA) / (ALTURA / LARGURA);
+        if (Math.hypot(dx, dy * 0.75) < raio) return a;
+      }
+      return null;
+    }
+
+    palco.addEventListener('pointerdown', (evento) => {
+      palco.setPointerCapture(evento.pointerId);
+      const ponto = paraPalco(evento);
+      ponteiros.set(evento.pointerId, ponto);
+
+      if (ponteiros.size === 1) {
+        const agora = Date.now();
+        const achado = adesivoEm(ponto);
+        if (achado && agora - ultimoToque < 320) {
+          estado.adesivos = estado.adesivos.filter((a) => a !== achado);
+          alvo = null;
+          ultimoToque = 0;
+          return;
+        }
+        ultimoToque = agora;
+        alvo = achado;
+      }
+
+      if (ponteiros.size === 2 && alvo) {
+        const [p1, p2] = [...ponteiros.values()];
+        inicio = {
+          distancia: Math.hypot(p1.x - p2.x, p1.y - p2.y) || 0.0001,
+          angulo: Math.atan2(p2.y - p1.y, p2.x - p1.x),
+          escala: alvo.escala,
+          giro: alvo.giro,
+        };
+      }
+    });
+
+    palco.addEventListener('pointermove', (evento) => {
+      if (!ponteiros.has(evento.pointerId)) return;
+      ponteiros.set(evento.pointerId, paraPalco(evento));
+      if (!alvo) return;
+
+      if (ponteiros.size === 1) {
+        const ponto = [...ponteiros.values()][0];
+        alvo.x = Math.min(0.97, Math.max(0.03, ponto.x));
+        alvo.y = Math.min(0.97, Math.max(0.03, ponto.y));
+      } else if (ponteiros.size === 2 && inicio) {
+        const [p1, p2] = [...ponteiros.values()];
+        const distancia = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+        const angulo = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+        alvo.escala = Math.min(3.2, Math.max(0.35, inicio.escala * (distancia / inicio.distancia)));
+        alvo.giro = inicio.giro + (angulo - inicio.angulo);
+      }
+    });
+
+    function soltar(evento) {
+      ponteiros.delete(evento.pointerId);
+      if (ponteiros.size === 0) { alvo = null; inicio = null; }
+    }
+    palco.addEventListener('pointerup', soltar);
+    palco.addEventListener('pointercancel', soltar);
+  })();
+
+  // ------------------------------------------------------------- disparo
+  async function disparar() {
+    const btn = el('btnDisparo');
+    btn.disabled = true;
+
+    const contagem = el('contagem');
+    contagem.classList.add('aparece');
+    for (const numero of [3, 2, 1]) {
+      contagem.textContent = numero;
+      contagem.classList.remove('aparece');
+      void contagem.offsetWidth;
+      contagem.classList.add('aparece');
+      await esperar(850);
+    }
+    contagem.classList.remove('aparece');
+
+    el('flash').classList.add('dispara');
+    setTimeout(() => el('flash').classList.remove('dispara'), 450);
+
+    // compõe o quadro final em resolução cheia
+    const fora = document.createElement('canvas');
+    fora.width = LARGURA;
+    fora.height = ALTURA;
+    compor(fora.getContext('2d'), LARGURA, ALTURA, performance.now());
+
+    estado.dataUrl = fora.toDataURL('image/jpeg', 0.88);
+    el('previa').src = estado.dataUrl;
+    el('previaPronto').src = estado.dataUrl;
+    el('erroEnvio').textContent = '';
+
+    estado.rodando = false;
+    mostrar('conferir');
+    btn.disabled = false;
+  }
+
+  const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function voltarPraCamera() {
+    mostrar('camera');
+    ajustarTamanhoVisual();
+    if (!estado.rodando) {
+      estado.rodando = true;
+      requestAnimationFrame(laco);
+    }
+  }
+
+  // --------------------------------------------------------------- envio
+  async function enviar() {
+    if (estado.enviando || !estado.dataUrl) return;
+    estado.enviando = true;
+    const btn = el('btnEnviar');
+    const textoAntigo = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Enviando…';
+    el('erroEnvio').textContent = '';
+
+    try {
+      const resposta = await fetch('/api/fotos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imagem: estado.dataUrl, efeito: estado.efeito.id }),
+      });
+      const dados = await resposta.json();
+      if (!resposta.ok || !dados.ok) throw new Error(dados.erro || 'Falha no envio.');
+      pararCamera();
+      mostrar('pronto');
+    } catch (erro) {
+      el('erroEnvio').textContent = `${erro.message} Tente de novo.`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = textoAntigo;
+      estado.enviando = false;
+    }
+  }
+
+  // -------------------------------------------------------- compartilhar
+  function arquivoDaFoto() {
+    const base64 = estado.dataUrl.split(',')[1];
+    const bytes = atob(base64);
+    const buffer = new Uint8Array(bytes.length);
+    for (let i = 0; i < bytes.length; i += 1) buffer[i] = bytes.charCodeAt(i);
+    return new File([buffer], `natal-no-jazz-${Date.now()}.jpg`, { type: 'image/jpeg' });
+  }
+
+  async function compartilhar() {
+    const arquivo = arquivoDaFoto();
+    const dados = {
+      files: [arquivo],
+      title: 'Natal no Jazz',
+      text: 'Minha foto do Natal no Jazz \u{1F384}',
+    };
+
+    if (navigator.canShare?.(dados)) {
+      try {
+        await navigator.share(dados);
+        return;
+      } catch (erro) {
+        if (erro.name === 'AbortError') return;   // a pessoa fechou o menu
+      }
+    }
+
+    // sem menu de compartilhar: salva e explica o caminho
+    baixar();
+    el('dicaInstagram').textContent =
+      'A foto foi salva na galeria. Abra o Instagram e publique de lá.';
+  }
+
+  function baixar() {
+    const link = document.createElement('a');
+    link.href = estado.dataUrl;
+    link.download = `natal-no-jazz-${Date.now()}.jpg`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
+  // ------------------------------------------------- alternativa: arquivo
+  el('arquivoFoto').addEventListener('change', (evento) => {
+    const arquivo = evento.target.files?.[0];
+    if (!arquivo) return;
+    const imagem = new Image();
+    imagem.onload = () => {
+      estado.fonte = { tipo: 'imagem', elemento: imagem };
+      estado.espelhar = false;
+      mostrar('camera');
+      dimensionarPalco();
+      estado.rodando = true;
+      requestAnimationFrame(laco);
+      piscarDica();
+      el('btnVirar').style.display = 'none';
+    };
+    imagem.src = URL.createObjectURL(arquivo);
+  });
+
+  // -------------------------------------------------------------- ligações
+  el('btnComecar').addEventListener('click', comecar);
+  el('btnDisparo').addEventListener('click', disparar);
+  el('btnRefazer').addEventListener('click', voltarPraCamera);
+  el('btnEnviar').addEventListener('click', enviar);
+  el('btnCompartilhar').addEventListener('click', compartilhar);
+  el('btnBaixar').addEventListener('click', baixar);
+  el('btnNovamente').addEventListener('click', async () => {
+    estado.adesivos = [];
+    el('dicaInstagram').textContent = 'No menu que abrir, escolha Instagram → Stories ou Feed.';
+    if (estado.fonte?.tipo === 'imagem') return mostrar('erroCamera');
+    try {
+      await abrirCamera(estado.camera);
+      voltarPraCamera();
+    } catch (_) {
+      falharCamera('Não consegui abrir a câmera de novo.');
+    }
+  });
+
+  el('btnVirar').addEventListener('click', async () => {
+    try {
+      await abrirCamera(estado.camera === 'user' ? 'environment' : 'user');
+    } catch (_) {
+      /* aparelho sem a outra câmera: segue na atual */
+    }
+  });
+
+  // nome do evento vindo do servidor
+  fetch('/api/config')
+    .then((r) => r.json())
+    .then((dados) => {
+      el('tituloEvento').textContent = dados.nomeEvento;
+      document.title = `${dados.nomeEvento} — Tire sua foto`;
+    })
+    .catch(() => {});
+
+  montarEfeitos();
+  montarAdesivos();
+})();

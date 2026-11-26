@@ -1,0 +1,21 @@
+{
+  "name": "natal-jazz",
+  "version": "1.0.0",
+  "description": "Cabine de fotos natalina para totem — QR Code no totem, foto no celular, slide ao vivo",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "certificado": "node scripts/certificado.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1"
+  },
+  "license": "MIT"
+}

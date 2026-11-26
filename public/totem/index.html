@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="/assets/favicon.png" type="image/png" />
+  <title>Natal no Jazz — Totem</title>
+  <link rel="stylesheet" href="totem.css" />
+</head>
+<body>
+  <canvas id="neve" aria-hidden="true"></canvas>
+
+  <main class="palco">
+    <section class="vitrine" id="vitrine">
+      <div class="slide" id="slideA"></div>
+      <div class="slide" id="slideB"></div>
+
+      <div class="selo-nova" id="seloNova">
+        <span class="selo-ponto"></span> acabou de chegar
+      </div>
+
+      <div class="vazio" id="vazio">
+        <div class="vazio-arvore">&#127876;</div>
+        <h2>Seja a primeira foto da noite</h2>
+        <p>Aponte a câmera do celular para o código ao lado</p>
+      </div>
+
+      <div class="brilho-topo" aria-hidden="true"></div>
+      <div class="brilho-base" aria-hidden="true"></div>
+    </section>
+
+    <aside class="painel">
+      <header class="marca">
+        <div class="marca-tag">Feliz Natal</div>
+        <h1 id="nomeEvento">Natal no Jazz</h1>
+      </header>
+
+      <div class="qr-caixa">
+        <div class="qr" id="qr"></div>
+        <p class="qr-url" id="qrUrl"></p>
+      </div>
+
+      <p class="contador"><strong id="contador">0</strong> <span id="palavraFoto">fotos</span> nesta noite</p>
+
+      <div class="chamada" id="chamada">
+        <span class="chamada-dedo">&#128072;</span>
+        <span>Toque para tirar a sua</span>
+      </div>
+    </aside>
+  </main>
+
+  <div class="guirlanda" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span>
+  </div>
+
+  <div class="status-offline" id="statusOffline">Reconectando ao servidor…</div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="totem.js"></script>
+</body>
+</html>

@@ -1,0 +1,294 @@
+/* ===========================================================
+   Cabine — a tela que abre no celular de quem lê o QR Code
+   =========================================================== */
+:root {
+  --fundo: #070d16;
+  --fundo-2: #101c2e;
+  --vermelho: #d7263d;
+  --vinho: #8f1d2b;
+  --dourado: #e8c66a;
+  --verde: #1f6f4a;
+  --creme: #f7f3ea;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  height: 100%;
+  background: var(--fundo);
+  color: var(--creme);
+  font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+  overscroll-behavior: none;
+}
+
+body {
+  background:
+    radial-gradient(80% 50% at 10% 0%, rgba(215, 38, 61, 0.28), transparent 60%),
+    radial-gradient(70% 50% at 100% 100%, rgba(31, 111, 74, 0.3), transparent 60%),
+    linear-gradient(170deg, var(--fundo), var(--fundo-2));
+}
+
+/* --------------------------------------------------------------- telas */
+.tela {
+  display: none;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+.tela-ativa { display: flex; flex-direction: column; }
+
+/* --------------------------------------------------------------- botões */
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 17px 22px;
+  border: none;
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--vermelho), var(--vinho));
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(215, 38, 61, 0.34);
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+.botao:active { transform: scale(0.975); }
+.botao[disabled] { opacity: 0.55; pointer-events: none; }
+
+.botao-grande { padding: 21px 24px; font-size: 20px; }
+
+.botao-secundario {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: none;
+}
+.botao-fantasma {
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: rgba(247, 243, 234, 0.6);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.botao-icone {
+  width: 48px; height: 48px;
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 50%;
+  background: rgba(7, 13, 22, 0.6);
+  color: #fff;
+  font-size: 21px;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+/* ------------------------------------------------------------- início */
+.inicio {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  padding: 32px 26px 40px;
+}
+.inicio-arvore { font-size: 76px; filter: drop-shadow(0 10px 24px rgba(31,111,74,0.55)); }
+.inicio-tag {
+  font-size: 13px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--dourado);
+}
+.inicio h1 { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.inicio-texto { font-size: 17px; line-height: 1.5; color: rgba(247,243,234,0.74); max-width: 22em; }
+.inicio-aviso { font-size: 13px; color: rgba(247,243,234,0.42); margin-top: 2px; }
+.inicio .botao { max-width: 340px; margin-top: 10px; }
+
+/* -------------------------------------------------------------- câmera */
+#telaCamera.tela-ativa { display: flex; flex-direction: column; }
+
+.visor {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #000;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#palco { max-width: 100%; max-height: 100%; display: block; touch-action: none; }
+#video { position: absolute; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; }
+
+.botao-virar { position: absolute; top: 14px; right: 14px; z-index: 3; }
+
+.dica-adesivo {
+  position: absolute;
+  bottom: 12px; left: 12px; right: 12px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: rgba(255,255,255,0.78);
+  background: rgba(7, 13, 22, 0.55);
+  padding: 8px 12px;
+  border-radius: 12px;
+  backdrop-filter: blur(5px);
+  opacity: 0;
+  transition: opacity 300ms ease;
+  pointer-events: none;
+}
+.dica-adesivo.aparece { opacity: 1; }
+
+.contagem {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 150px;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 0 50px rgba(0,0,0,0.65);
+  z-index: 4;
+}
+.contagem.aparece { display: flex; animation: pulo 900ms ease-out; }
+@keyframes pulo { from { transform: scale(0.45); opacity: 0; } 60% { transform: scale(1.1); opacity: 1; } }
+
+.flash {
+  position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 5;
+}
+.flash.dispara { animation: clarao 420ms ease-out; }
+@keyframes clarao { from { opacity: 0.95; } to { opacity: 0; } }
+
+/* ------------------------------------------------------------ controles */
+.controles {
+  flex-shrink: 0;
+  padding: 12px 0 16px;
+  background: rgba(7, 13, 22, 0.72);
+  border-top: 1px solid rgba(255,255,255,0.08);
+  backdrop-filter: blur(8px);
+}
+
+.trilha {
+  display: flex;
+  gap: 9px;
+  overflow-x: auto;
+  padding: 2px 16px 8px;
+  scrollbar-width: none;
+}
+.trilha::-webkit-scrollbar { display: none; }
+
+.chip {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 72px;
+  padding: 9px 10px;
+  border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 14px;
+  background: rgba(255,255,255,0.05);
+  color: rgba(247,243,234,0.8);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.chip-icone { font-size: 22px; line-height: 1; }
+.chip.escolhido {
+  background: linear-gradient(180deg, rgba(215,38,61,0.9), rgba(143,29,43,0.9));
+  border-color: var(--dourado);
+  color: #fff;
+}
+
+.linha-adesivos { display: flex; align-items: center; gap: 8px; padding-left: 12px; }
+.trilha-adesivos { padding-top: 0; padding-bottom: 6px; padding-left: 4px; }
+.chip-adesivo {
+  flex: 0 0 auto;
+  min-width: 52px;
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 13px;
+  background: rgba(255,255,255,0.05);
+  color: var(--dourado);
+  font-family: inherit;
+  font-size: 23px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.chip-adesivo.texto { font-size: 11px; letter-spacing: 0.04em; }
+.chip-adesivo:active { background: rgba(255,255,255,0.16); }
+.chip-limpar {
+  font-size: 11.5px;
+  color: rgba(247,243,234,0.55);
+  letter-spacing: 0.02em;
+  min-width: 68px;
+}
+
+.acoes-camera { display: flex; justify-content: center; padding: 6px 0 2px; }
+.disparo {
+  width: 80px; height: 80px;
+  border-radius: 50%;
+  border: 4px solid rgba(255,255,255,0.85);
+  background: rgba(255,255,255,0.1);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.disparo span {
+  width: 60px; height: 60px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--vermelho), var(--vinho));
+  box-shadow: 0 6px 20px rgba(215,38,61,0.5);
+  transition: transform 120ms ease;
+}
+.disparo:active span { transform: scale(0.88); }
+
+/* ------------------------------------------------------------- conferir */
+.conferir, .pronto {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 26px 22px 34px;
+  text-align: center;
+}
+#previa, #previaPronto {
+  max-width: 100%;
+  max-height: 52vh;
+  border-radius: 18px;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+}
+.conferir-acoes, .pronto-acoes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 360px;
+}
+.erro { color: #ff9aa6; font-size: 14.5px; min-height: 1.2em; }
+
+/* --------------------------------------------------------------- pronto */
+.pronto-check {
+  width: 72px; height: 72px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: rgba(31, 111, 74, 0.25);
+  border: 2px solid var(--verde);
+  color: #6ee7a8;
+  font-size: 34px;
+}
+.pronto h2 { font-size: 26px; font-weight: 800; }
+.pronto-texto { font-size: 16px; color: rgba(247,243,234,0.7); }
+.pronto-dica { font-size: 13px; color: rgba(247,243,234,0.45); max-width: 24em; }
+#previaPronto { max-height: 36vh; }

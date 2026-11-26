@@ -1,0 +1,140 @@
+# Natal no Jazz — cabine de fotos para totem
+
+Sistema para totem de evento: o telão mostra um QR Code, a pessoa lê com o celular,
+tira uma foto com efeito de Natal e a foto entra na hora no slide do totem.
+No final, ela compartilha no Instagram pelo próprio celular.
+
+```
+   TOTEM (telão)                           CELULAR DA PESSOA
+   ┌─────────────────────┐                 ┌──────────────┐
+   │  slide das fotos    │   lê o QR  ──>  │  cabine      │
+   │                     │                 │  8 efeitos   │
+   │  [QR]  Toque para   │  <── socket ──  │  10 adesivos │
+   │        tirar a sua  │   foto nova     │  compartilha │
+   └─────────────────────┘                 └──────────────┘
+```
+
+## O que já funciona
+
+- **Totem**: slide em tela cheia de todas as fotos da noite, neve caindo, guirlanda
+  piscando, QR Code, contador e a chamada **"Toque para tirar a sua"** piscando em
+  branco leve.
+- **Foto nova fura a fila**: assim que alguém envia, a foto aparece na hora no
+  telão com o selo "acabou de chegar" e fica alguns segundos a mais na tela.
+- **Cabine no celular**: câmera ao vivo com o efeito já aplicado na prévia,
+  contagem 3-2-1, flash, conferir antes de enviar.
+- **8 efeitos natalinos**: Clássico, Nevasca, Luzes, Pisca-pisca, Estrelado,
+  Presente, Retrô P&B e Polaroide.
+- **10 adesivos** que a pessoa arrasta com o dedo, gira e redimensiona com dois
+  dedos, e tira tocando duas vezes.
+- **Compartilhar no Instagram** pelo menu nativo do celular (Web Share API), com
+  download automático como alternativa.
+- **Painel de moderação** com senha para tirar foto imprópria do telão na hora.
+- **Sem banco de dados e sem serviço pago**: as fotos ficam na pasta `fotos/`.
+
+## Rodando
+
+```bash
+npm install
+cp .env.example .env     # ajuste o nome do evento e a senha do painel
+npm start
+```
+
+| Tela | Endereço | Onde abrir |
+| --- | --- | --- |
+| Totem | `http://localhost:3000/totem/` | no PC ligado ao telão, em tela cheia (F11) |
+| Cabine | `http://SEU-IP:3000/cabine` | é o que vai dentro do QR Code |
+| Painel | `http://localhost:3000/painel/` | no celular de quem estiver cuidando |
+
+O QR Code é gerado sozinho com o IP da máquina na rede. Se for usar um domínio ou
+túnel, preencha `PUBLIC_URL` no `.env`.
+
+## HTTPS — leia antes do evento
+
+**O navegador do celular só libera a câmera em `localhost` ou em `https`.**
+Em `http://192.168.x.x` a câmera não abre. Há duas saídas:
+
+**1. Certificado local (rede do Jazz, sem internet)**
+
+```bash
+npm run certificado      # precisa do OpenSSL instalado
+```
+
+O script cria `certs/` com o certificado do IP da máquina e o servidor passa a
+subir em HTTPS sozinho. Depois coloque no `.env`:
+
+```
+PUBLIC_URL=https://192.168.0.XX:3000
+```
+
+No primeiro acesso o celular avisa que o certificado não é conhecido — a pessoa
+toca em "Avançado" e "Continuar". É normal em rede local, mas atrapalha no corre
+do evento: teste antes com dois ou três celulares diferentes.
+
+**2. Túnel https (precisa de internet no local)**
+
+```bash
+cloudflared tunnel --url http://localhost:3000
+```
+
+Pegue o endereço `https://...trycloudflare.com` que aparecer e coloque em
+`PUBLIC_URL`. É o caminho mais tranquilo: nenhum aviso de certificado no celular.
+
+Se nada disso der certo na hora, o sistema ainda funciona: a cabine detecta que a
+câmera foi bloqueada e oferece o botão **"Usar a câmera do celular"**, que abre o
+aplicativo nativo. A pessoa tira a foto lá e os efeitos são aplicados aqui.
+
+## Configuração (`.env`)
+
+| Variável | Para que serve |
+| --- | --- |
+| `PORT` | porta do servidor (padrão 3000) |
+| `PUBLIC_URL` | endereço que vai no QR Code; vazio = IP da rede local |
+| `NOME_EVENTO` | título que aparece no totem e no celular |
+| `SENHA_PAINEL` | senha do `/painel` |
+| `MAX_FOTOS_SLIDE` | quantas fotos giram no slide |
+| `SEGUNDOS_POR_FOTO` | tempo de cada foto na tela |
+
+## Estrutura
+
+```
+server.js                 Express + Socket.IO, API e HTTPS opcional
+src/config.js             .env, IP da rede e padrões
+src/storage.js            fotos em disco + indice.json
+src/qr.js                 QR Code em SVG
+scripts/certificado.js    certificado autoassinado para a rede local
+public/totem/             tela do telão
+public/cabine/            tela do celular (efeitos.js tem os efeitos)
+public/painel/            moderação
+fotos/                    as fotos da noite (fora do Git)
+```
+
+## API
+
+| Método | Rota | O que faz |
+| --- | --- | --- |
+| `GET` | `/api/config` | nome do evento, QR em SVG e ritmo do slide |
+| `GET` | `/api/fotos` | lista das fotos do slide |
+| `POST` | `/api/fotos` | recebe `{ imagem: dataURL, efeito }` e avisa o totem |
+| `GET` | `/api/painel/fotos` | lista completa (header `x-senha`) |
+| `DELETE` | `/api/painel/fotos/:id` | tira a foto do telão (header `x-senha`) |
+
+Eventos de socket: `foto:nova` e `foto:removida`.
+
+## Checklist do dia do evento
+
+1. Subir o servidor e deixar o totem em tela cheia (F11), com o PC sem suspender.
+2. Ler o QR com dois celulares diferentes, um Android e um iPhone.
+3. Abrir o `/painel` no celular de quem estiver na porta.
+4. Deixar a pasta `fotos/` numa partição com espaço — cada foto tem cerca de 300 KB.
+5. No fim da noite, copiar a pasta `fotos/` antes de limpar.
+
+## Aviso aos convidados
+
+A foto entra num telão público. Vale deixar uma plaquinha no totem dizendo que as
+fotos aparecem no telão durante o evento e são apagadas depois — e alguém de olho
+no painel.
+
+---
+
+Feito por [KVM System](https://kvmsystem.com.br) · MIT

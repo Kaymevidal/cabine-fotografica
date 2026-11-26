@@ -1,0 +1,264 @@
+/* ===========================================================
+   Totem — tela cheia, sem cursor, feito para ficar ligado horas
+   =========================================================== */
+:root {
+  --fundo: #070d16;
+  --fundo-2: #0d1726;
+  --vinho: #8f1d2b;
+  --vermelho: #d7263d;
+  --dourado: #e8c66a;
+  --verde: #1f6f4a;
+  --creme: #f7f3ea;
+  --raio: 22px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--fundo);
+  color: var(--creme);
+  font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+  cursor: none;                 /* totem não tem mouse */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body::before {                  /* clima de fundo */
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(70% 55% at 15% 0%, rgba(215, 38, 61, 0.26), transparent 60%),
+    radial-gradient(60% 50% at 95% 100%, rgba(31, 111, 74, 0.28), transparent 60%),
+    linear-gradient(160deg, var(--fundo) 0%, var(--fundo-2) 100%);
+  z-index: 0;
+}
+
+#neve { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+
+/* --------------------------------------------------------------- estrutura */
+.palco {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 1fr 420px;
+  gap: 28px;
+  padding: 34px 34px 44px;
+}
+
+/* totem em pé (retrato): foto em cima, chamada embaixo */
+@media (max-aspect-ratio: 1/1) {
+  .palco {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+    gap: 24px;
+    padding: 28px 28px 36px;
+  }
+}
+
+/* ---------------------------------------------------------------- vitrine */
+.vitrine {
+  position: relative;
+  border-radius: var(--raio);
+  overflow: hidden;
+  background: #04070d;
+  box-shadow:
+    0 0 0 1px rgba(232, 198, 106, 0.22),
+    0 34px 90px rgba(0, 0, 0, 0.6);
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 900ms ease;
+  will-change: opacity, transform;
+}
+.slide.ativo { opacity: 1; animation: respira 9s ease-out forwards; }
+
+@keyframes respira {
+  from { transform: scale(1.02); }
+  to   { transform: scale(1.1); }
+}
+
+.brilho-topo, .brilho-base {
+  position: absolute; left: 0; right: 0; height: 130px; pointer-events: none;
+}
+.brilho-topo { top: 0; background: linear-gradient(to bottom, rgba(0,0,0,0.5), transparent); }
+.brilho-base { bottom: 0; background: linear-gradient(to top, rgba(0,0,0,0.55), transparent); }
+
+/* selo da foto que acabou de chegar */
+.selo-nova {
+  position: absolute;
+  top: 26px; left: 26px;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 20px;
+  border-radius: 999px;
+  background: rgba(215, 38, 61, 0.92);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow: 0 10px 30px rgba(215, 38, 61, 0.45);
+}
+.selo-nova.aparece { display: flex; animation: entraSelo 500ms cubic-bezier(.2,1.5,.4,1); }
+.selo-ponto {
+  width: 11px; height: 11px; border-radius: 50%;
+  background: #fff; animation: pisca 1s infinite;
+}
+@keyframes entraSelo { from { transform: translateY(-16px) scale(.9); opacity: 0; } }
+@keyframes pisca { 50% { opacity: 0.25; } }
+
+/* estado sem foto nenhuma */
+.vazio {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  padding: 40px;
+}
+.vazio.escondido { display: none; }
+.vazio-arvore { font-size: 104px; filter: drop-shadow(0 8px 24px rgba(31,111,74,.6)); }
+.vazio h2 { font-size: 46px; font-weight: 800; letter-spacing: -0.02em; }
+.vazio p  { font-size: 24px; color: rgba(247, 243, 234, 0.62); }
+
+/* ----------------------------------------------------------------- painel */
+.painel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  padding: 30px 26px;
+  border-radius: var(--raio);
+  background: linear-gradient(180deg, rgba(143, 29, 43, 0.3), rgba(7, 13, 22, 0.72));
+  border: 1px solid rgba(232, 198, 106, 0.26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.marca { text-align: center; }
+.marca-tag {
+  font-size: 17px;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--dourado);
+  margin-bottom: 8px;
+}
+.marca h1 {
+  font-size: 44px;
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.qr-caixa { text-align: center; }
+.qr {
+  width: 300px; height: 300px;
+  padding: 16px;
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5);
+}
+.qr svg { width: 100%; height: 100%; display: block; }
+.qr-url {
+  margin-top: 12px;
+  font-size: 16px;
+  color: rgba(247, 243, 234, 0.5);
+  word-break: break-all;
+}
+
+.contador { font-size: 21px; color: rgba(247, 243, 234, 0.72); }
+.contador strong { color: var(--dourado); font-size: 27px; }
+
+/* a chamada piscando em branco leve */
+.chamada {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 30px;
+  border-radius: 999px;
+  font-size: 31px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-align: center;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  animation: respiraBranco 2.4s ease-in-out infinite;
+}
+.chamada-dedo { font-size: 34px; animation: aponta 2.4s ease-in-out infinite; }
+
+@keyframes respiraBranco {
+  0%, 100% {
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: 0 0 0 rgba(255, 255, 255, 0);
+    color: rgba(255, 255, 255, 0.72);
+  }
+  50% {
+    background: rgba(255, 255, 255, 0.2);
+    box-shadow: 0 0 46px rgba(255, 255, 255, 0.4);
+    color: #fff;
+  }
+}
+@keyframes aponta {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(7px); }
+}
+
+/* retrato: painel na horizontal, QR ao lado da chamada */
+@media (max-aspect-ratio: 1/1) {
+  .painel { flex-direction: row; justify-content: space-around; flex-wrap: wrap; }
+  .qr { width: 232px; height: 232px; }
+  .marca h1 { font-size: 38px; }
+}
+
+/* ------------------------------------------------------------- guirlanda */
+.guirlanda {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 10px;
+  display: flex;
+  justify-content: space-around;
+  z-index: 4;
+  pointer-events: none;
+}
+.guirlanda span {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  animation: luzinha 2.2s infinite ease-in-out;
+}
+.guirlanda span:nth-child(4n+1) { background: var(--vermelho); box-shadow: 0 0 16px var(--vermelho); }
+.guirlanda span:nth-child(4n+2) { background: var(--dourado);  box-shadow: 0 0 16px var(--dourado); }
+.guirlanda span:nth-child(4n+3) { background: var(--verde);    box-shadow: 0 0 16px var(--verde); }
+.guirlanda span:nth-child(4n+4) { background: #fff;            box-shadow: 0 0 16px #fff; }
+.guirlanda span:nth-child(2n)   { animation-delay: .4s; }
+.guirlanda span:nth-child(3n)   { animation-delay: .8s; }
+.guirlanda span:nth-child(5n)   { animation-delay: 1.2s; }
+@keyframes luzinha { 0%, 100% { opacity: 1; } 50% { opacity: 0.22; } }
+
+/* ------------------------------------------------------------- offline */
+.status-offline {
+  position: fixed;
+  bottom: 14px; left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(215, 38, 61, 0.9);
+  font-size: 15px;
+  display: none;
+  z-index: 6;
+}
+.status-offline.aparece { display: block; }
