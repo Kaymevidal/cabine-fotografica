@@ -16,15 +16,20 @@ No final, ela compartilha no Instagram pelo próprio celular.
 
 ## O que já funciona
 
-- **Totem**: slide em tela cheia de todas as fotos da noite, neve caindo, guirlanda
-  piscando, QR Code, contador e a chamada **"Toque para tirar a sua"** piscando em
-  branco leve.
+- **Telão do totem**: as fotos da noite passam em slide dentro de uma moldura de
+  latão, com poeira lenta atravessando a luz. Embaixo, um botão **"Tire a sua"**.
+  Ao tocar, o QR Code toma a tela por 25 segundos e o slide volta sozinho — ou
+  volta na hora, assim que a foto daquela pessoa chega.
 - **Foto nova fura a fila**: assim que alguém envia, a foto aparece na hora no
   telão com o selo "acabou de chegar" e fica alguns segundos a mais na tela.
 - **Cabine no celular**: câmera ao vivo com o efeito já aplicado na prévia,
   contagem 3-2-1, flash, conferir antes de enviar.
 - **8 efeitos natalinos**: Clássico, Nevasca, Luzes, Pisca-pisca, Estrelado,
   Presente, Retrô P&B e Polaroide.
+- **Identidade visual**: veludo ameixa, latão e champanhe, tipografia Fraunces e
+  Jost — a direção vem do nome da casa, não do Natal de plástico. As fontes ficam
+  no próprio projeto (`public/assets/fontes`), então o totem não depende da
+  internet do bar para renderizar certo.
 - **10 adesivos** que a pessoa arrasta com o dedo, gira e redimensiona com dois
   dedos, e tira tocando duas vezes.
 - **Compartilhar no Instagram** pelo menu nativo do celular (Web Share API), com

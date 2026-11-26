@@ -12,9 +12,10 @@ services:
       SENHA_PAINEL: "jazz2026"
       MAX_FOTOS_SLIDE: "60"
       SEGUNDOS_POR_FOTO: "6"
-      # Endereco que vai dentro do QR Code. O container nao enxerga o IP da
-      # maquina, entao aqui e obrigatorio: troque pelo IP do PC do totem.
-      PUBLIC_URL: "http://192.168.0.100:3000"
+      # Endereco que vai dentro do QR Code. O container nao enxerga o IP do PC,
+      # entao o iniciar-docker.bat detecta o IP e grava no arquivo .env.
+      # Rodando no mao: crie um .env com PUBLIC_URL=http://SEU-IP:3000
+      PUBLIC_URL: "${PUBLIC_URL:-http://localhost:3000}"
     volumes:
       # as fotos ficam na pasta fotos/ do PC, nao somem se o container reiniciar
       - ./fotos:/app/fotos

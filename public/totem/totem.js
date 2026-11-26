@@ -1,190 +1,257 @@
 /* ===========================================================================
-   Totem — slide de todas as fotos da noite.
-   Foto nova chega pelo socket e entra na frente, na hora.
+   Telão do Natal no Jazz.
+
+   Dois modos, mesmo arquivo:
+   - servidor do totem  -> Socket.IO, a foto chega no instante em que é enviada
+   - demonstração na web -> pergunta ao servidor a cada 2 s
    =========================================================================== */
 (() => {
   'use strict';
 
+  const SEGUNDOS_CORTINA = 25;     // quanto tempo o código fica na tela
+
+  const pegar = (id) => document.getElementById(id);
   const el = {
-    slideA: document.getElementById('slideA'),
-    slideB: document.getElementById('slideB'),
-    seloNova: document.getElementById('seloNova'),
-    vazio: document.getElementById('vazio'),
-    qr: document.getElementById('qr'),
-    qrUrl: document.getElementById('qrUrl'),
-    nomeEvento: document.getElementById('nomeEvento'),
-    contador: document.getElementById('contador'),
-    palavraFoto: document.getElementById('palavraFoto'),
-    offline: document.getElementById('statusOffline'),
+    retratoA: pegar('retratoA'),
+    retratoB: pegar('retratoB'),
+    recem: pegar('recem'),
+    vazia: pegar('vazia'),
+    conta: pegar('conta'),
+    qr: pegar('qr'),
+    endereco: pegar('endereco'),
+    cortina: pegar('cortina'),
+    trilhoBarra: pegar('trilhoBarra'),
+    btnConvite: pegar('btnConvite'),
+    btnVoltar: pegar('btnVoltar'),
+    aviso: pegar('aviso'),
   };
 
-  let fotos = [];            // mais recente primeiro
+  let fotos = [];
   let posicao = 0;
-  let camadaAtual = 'A';
-  let timer = null;
-  let furaFila = null;       // foto que acabou de chegar, mostrada já
+  let camada = 'A';
+  let timerSlide = null;
+  let furaFila = null;
   let segundosPorFoto = 6;
   let quantidade = 0;
+  const vistas = new Set();
 
-  function atualizarContador(valor) {
+  // --------------------------------------------------------------- contador
+  function atualizarConta(valor) {
     quantidade = Math.max(0, valor);
-    el.contador.textContent = quantidade;
-    el.palavraFoto.textContent = quantidade === 1 ? 'foto' : 'fotos';
+    el.conta.textContent = quantidade === 0
+      ? 'nenhuma foto ainda'
+      : `${quantidade} ${quantidade === 1 ? 'foto' : 'fotos'} nesta noite`;
   }
 
-  // ------------------------------------------------------------------ slide
-  function pintar(foto, comSelo) {
-    const proxima = camadaAtual === 'A' ? el.slideB : el.slideA;
-    const anterior = camadaAtual === 'A' ? el.slideA : el.slideB;
+  // ----------------------------------------------------------------- slide
+  function pendurar(foto, recemChegada) {
+    const entra = camada === 'A' ? el.retratoB : el.retratoA;
+    const sai = camada === 'A' ? el.retratoA : el.retratoB;
 
     const img = new Image();
     img.onload = () => {
-      proxima.style.backgroundImage = `url("${foto.url}")`;
-      proxima.classList.remove('ativo');
-      void proxima.offsetWidth;                  // reinicia a animação
-      proxima.classList.add('ativo');
-      anterior.classList.remove('ativo');
-      camadaAtual = camadaAtual === 'A' ? 'B' : 'A';
+      entra.style.backgroundImage = `url("${foto.url}")`;
+      entra.classList.remove('no-ar');
+      void entra.offsetWidth;                 // reinicia a deriva
+      entra.classList.add('no-ar');
+      sai.classList.remove('no-ar');
+      camada = camada === 'A' ? 'B' : 'A';
 
-      el.seloNova.classList.toggle('aparece', Boolean(comSelo));
-      el.vazio.classList.add('escondido');
+      el.recem.classList.toggle('no-ar', Boolean(recemChegada));
+      el.vazia.classList.add('fora');
     };
-    img.onerror = () => avancar();               // foto apagada: pula
+    img.onerror = () => avancar();            // foto removida: segue a fila
     img.src = foto.url;
   }
 
   function avancar() {
-    clearTimeout(timer);
+    clearTimeout(timerSlide);
 
     if (furaFila) {
       const foto = furaFila;
       furaFila = null;
-      pintar(foto, true);
-      // a nova fica um pouco mais na tela, para a pessoa se ver
-      timer = setTimeout(avancar, (segundosPorFoto + 3) * 1000);
+      pendurar(foto, true);
+      timerSlide = setTimeout(avancar, (segundosPorFoto + 4) * 1000);
       return;
     }
 
     if (!fotos.length) {
-      el.vazio.classList.remove('escondido');
-      el.seloNova.classList.remove('aparece');
-      el.slideA.classList.remove('ativo');
-      el.slideB.classList.remove('ativo');
-      timer = setTimeout(avancar, 4000);
+      el.vazia.classList.remove('fora');
+      el.recem.classList.remove('no-ar');
+      el.retratoA.classList.remove('no-ar');
+      el.retratoB.classList.remove('no-ar');
+      timerSlide = setTimeout(avancar, 4000);
       return;
     }
 
     if (posicao >= fotos.length) posicao = 0;
-    pintar(fotos[posicao], false);
+    pendurar(fotos[posicao], false);
     posicao += 1;
-    timer = setTimeout(avancar, segundosPorFoto * 1000);
+    timerSlide = setTimeout(avancar, segundosPorFoto * 1000);
   }
 
+  // --------------------------------------------------------------- cortina
+  let timerCortina = null;
+
+  function abrirCortina() {
+    el.cortina.classList.add('aberta');
+    el.cortina.setAttribute('aria-hidden', 'false');
+
+    // a barra escorre de cheia a vazia no tempo da cortina
+    const barra = el.trilhoBarra;
+    barra.style.transition = 'none';
+    barra.style.transform = 'scaleX(1)';
+    void barra.offsetWidth;
+    barra.style.transition = `transform ${SEGUNDOS_CORTINA}s linear`;
+    barra.style.transform = 'scaleX(0)';
+
+    clearTimeout(timerCortina);
+    timerCortina = setTimeout(fecharCortina, SEGUNDOS_CORTINA * 1000);
+  }
+
+  function fecharCortina() {
+    clearTimeout(timerCortina);
+    el.cortina.classList.remove('aberta');
+    el.cortina.setAttribute('aria-hidden', 'true');
+  }
+
+  const cortinaAberta = () => el.cortina.classList.contains('aberta');
+
+  el.btnConvite.addEventListener('click', abrirCortina);
+  el.btnVoltar.addEventListener('click', fecharCortina);
+  el.cortina.addEventListener('click', (evento) => {
+    if (evento.target === el.cortina) fecharCortina();   // toque fora do cartão
+  });
+  document.addEventListener('keydown', (evento) => {
+    if (evento.key === 'Escape' && cortinaAberta()) fecharCortina();
+  });
+
   // -------------------------------------------------------------- servidor
+  function chegou(foto) {
+    if (vistas.has(foto.id)) return;
+    vistas.add(foto.id);
+    fotos.unshift(foto);
+    posicao += 1;
+    atualizarConta(quantidade + 1);
+    furaFila = foto;
+    if (cortinaAberta()) fecharCortina();     // a foto dela já entra no slide
+    avancar();
+  }
+
   async function carregarConfig() {
     try {
-      const resposta = await fetch('/api/config');
-      const dados = await resposta.json();
+      const dados = await (await fetch('/api/config')).json();
       segundosPorFoto = dados.segundosPorFoto || 6;
-      el.nomeEvento.textContent = dados.nomeEvento;
       el.qr.innerHTML = dados.qrSvg;
-      el.qrUrl.textContent = dados.urlCabine.replace(/^https?:\/\//, '');
-      document.title = `${dados.nomeEvento} — Totem`;
-    } catch (erro) {
-      console.error('config:', erro);
+      el.endereco.textContent = dados.urlCabine.replace(/^https?:\/\//, '');
+      document.title = dados.nomeEvento;
+    } catch (_) {
+      el.endereco.textContent = 'servidor fora do ar';
     }
   }
 
   async function carregarFotos() {
     try {
-      const resposta = await fetch('/api/fotos');
-      const dados = await resposta.json();
+      const dados = await (await fetch('/api/fotos', { cache: 'no-store' })).json();
       fotos = dados.fotos || [];
-      atualizarContador(dados.total || 0);
-    } catch (erro) {
-      console.error('fotos:', erro);
+      fotos.forEach((f) => vistas.add(f.id));
+      atualizarConta(dados.total || 0);
+      el.aviso.classList.remove('no-ar');
+      return true;
+    } catch (_) {
+      el.aviso.classList.add('no-ar');
+      return false;
     }
   }
 
+  /** servidor do totem: a foto chega por WebSocket */
   function ligarSocket() {
     const socket = io({ query: { tela: 'totem' } });
-
-    socket.on('connect', () => el.offline.classList.remove('aparece'));
-    socket.on('disconnect', () => el.offline.classList.add('aparece'));
-
-    socket.on('foto:nova', (foto) => {
-      fotos.unshift(foto);
-      posicao += 1;                              // não repete quem já passou
-      atualizarContador(quantidade + 1);
-      furaFila = foto;
-      avancar();                                 // mostra agora
-    });
-
+    socket.on('connect', () => el.aviso.classList.remove('no-ar'));
+    socket.on('disconnect', () => el.aviso.classList.add('no-ar'));
+    socket.on('foto:nova', chegou);
     socket.on('foto:removida', ({ id }) => {
       fotos = fotos.filter((f) => f.id !== id);
-      atualizarContador(quantidade - 1);
       if (furaFila && furaFila.id === id) furaFila = null;
+      atualizarConta(quantidade - 1);
     });
   }
 
-  // ------------------------------------------------------------------ neve
-  function ligarNeve() {
-    const canvas = document.getElementById('neve');
+  /** demonstração na web: sem conexão aberta, então pergunta de dois em dois */
+  function ligarBusca() {
+    setInterval(async () => {
+      try {
+        const dados = await (await fetch('/api/fotos', { cache: 'no-store' })).json();
+        el.aviso.classList.remove('no-ar');
+        (dados.fotos || []).slice().reverse().forEach((f) => {
+          if (!vistas.has(f.id)) chegou(f);
+        });
+        if ((dados.total || 0) !== quantidade) atualizarConta(dados.total || 0);
+      } catch (_) {
+        el.aviso.classList.add('no-ar');
+      }
+    }, 2000);
+  }
+
+  // ---------------------------------------------------------------- poeira
+  /** poeira lenta atravessando a luz do palco */
+  function ligarPoeira() {
+    const canvas = pegar('poeira');
     const ctx = canvas.getContext('2d');
-    let flocos = [];
+    let motas = [];
 
-    function dimensionar() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-      const quantidade = Math.round((canvas.width * canvas.height) / 26000);
-      flocos = Array.from({ length: quantidade }, () => novoFloco(true));
-    }
-
-    function novoFloco(espalhado) {
+    function nova(espalhada) {
       return {
         x: Math.random() * canvas.width,
-        y: espalhado ? Math.random() * canvas.height : -12,
-        r: Math.random() * 2.6 + 0.9,
-        vy: Math.random() * 0.75 + 0.3,
-        vx: Math.random() * 0.5 - 0.25,
-        a: Math.random() * 0.5 + 0.25,
+        y: espalhada ? Math.random() * canvas.height : canvas.height + 8,
+        r: Math.random() * 1.7 + 0.5,
+        vy: -(Math.random() * 0.17 + 0.05),
+        vx: Math.random() * 0.1 - 0.05,
+        a: Math.random() * 0.3 + 0.07,
+        fase: Math.random() * Math.PI * 2,
       };
     }
 
-    function quadro() {
+    function medir() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const quantas = Math.min(70, Math.round((canvas.width * canvas.height) / 34000));
+      motas = Array.from({ length: quantas }, () => nova(true));
+    }
+
+    function quadro(tempo) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      for (let i = 0; i < flocos.length; i += 1) {
-        const f = flocos[i];
-        f.y += f.vy;
-        f.x += f.vx;
-        if (f.y > canvas.height + 10) flocos[i] = novoFloco(false);
-        if (f.x < -10) f.x = canvas.width + 10;
-        if (f.x > canvas.width + 10) f.x = -10;
+      for (let i = 0; i < motas.length; i += 1) {
+        const m = motas[i];
+        m.y += m.vy;
+        m.x += m.vx + Math.sin(tempo / 2600 + m.fase) * 0.16;
+        if (m.y < -8) motas[i] = nova(false);
+        const brilho = m.a * (0.65 + 0.35 * Math.sin(tempo / 1500 + m.fase));
         ctx.beginPath();
-        ctx.fillStyle = `rgba(255,255,255,${f.a})`;
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(226, 186, 120, ${brilho})`;
+        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
         ctx.fill();
       }
       requestAnimationFrame(quadro);
     }
 
-    dimensionar();
-    window.addEventListener('resize', dimensionar);
+    medir();
+    window.addEventListener('resize', medir);
     requestAnimationFrame(quadro);
   }
 
   // ------------------------------------------------------------------ boot
-  (async function iniciar() {
+  (async function abrir() {
     await carregarConfig();
     await carregarFotos();
-    ligarSocket();
-    ligarNeve();
+
+    if (typeof io === 'function') ligarSocket();
+    else ligarBusca();
+
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) ligarPoeira();
     avancar();
 
-    // rede de segurança: recarrega a lista de tempo em tempo
-    setInterval(carregarFotos, 60000);
-
-    // tela cheia no primeiro toque (navegador exige gesto do usuário)
+    // tela cheia no primeiro toque: o navegador só libera com gesto
     const cheia = () => {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
     };

@@ -3,62 +3,49 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#190e1b" />
   <link rel="icon" href="/assets/favicon.png" type="image/png" />
-  <title>Natal no Jazz — Totem</title>
-  <link rel="stylesheet" href="totem.css" />
+  <title>Natal no Jazz</title>
+  <link rel="stylesheet" href="/totem/totem.css" />
 </head>
 <body>
-  <canvas id="neve" aria-hidden="true"></canvas>
+  <canvas id="poeira" aria-hidden="true"></canvas>
 
-  <main class="palco">
-    <section class="vitrine" id="vitrine">
-      <div class="slide" id="slideA"></div>
-      <div class="slide" id="slideB"></div>
+  <main class="salao">
+    <section class="moldura" id="moldura">
+      <div class="retrato" id="retratoA"></div>
+      <div class="retrato" id="retratoB"></div>
 
-      <div class="selo-nova" id="seloNova">
-        <span class="selo-ponto"></span> acabou de chegar
+      <p class="recem" id="recem">entrou agora</p>
+
+      <div class="vazia" id="vazia">
+        <p class="vazia-chamada">O telão começa com a sua foto.</p>
+        <p class="vazia-apoio">Toque em <span>Tire a sua</span> para abrir o código.</p>
       </div>
-
-      <div class="vazio" id="vazio">
-        <div class="vazio-arvore">&#127876;</div>
-        <h2>Seja a primeira foto da noite</h2>
-        <p>Aponte a câmera do celular para o código ao lado</p>
-      </div>
-
-      <div class="brilho-topo" aria-hidden="true"></div>
-      <div class="brilho-base" aria-hidden="true"></div>
     </section>
 
-    <aside class="painel">
-      <header class="marca">
-        <div class="marca-tag">Feliz Natal</div>
-        <h1 id="nomeEvento">Natal no Jazz</h1>
-      </header>
-
-      <div class="qr-caixa">
-        <div class="qr" id="qr"></div>
-        <p class="qr-url" id="qrUrl"></p>
+    <footer class="rodape">
+      <button class="convite" id="btnConvite">Tire a sua</button>
+      <div class="creditos">
+        <p class="assinatura">Natal no Jazz</p>
+        <p class="conta" id="conta">—</p>
       </div>
-
-      <p class="contador"><strong id="contador">0</strong> <span id="palavraFoto">fotos</span> nesta noite</p>
-
-      <div class="chamada" id="chamada">
-        <span class="chamada-dedo">&#128072;</span>
-        <span>Toque para tirar a sua</span>
-      </div>
-    </aside>
+    </footer>
   </main>
 
-  <div class="guirlanda" aria-hidden="true">
-    <span></span><span></span><span></span><span></span><span></span>
-    <span></span><span></span><span></span><span></span><span></span>
-    <span></span><span></span><span></span><span></span><span></span>
-    <span></span><span></span><span></span><span></span><span></span>
+  <div class="cortina" id="cortina" aria-hidden="true">
+    <div class="cartao" role="dialog" aria-label="Código para tirar sua foto">
+      <h2>Aponte a câmera do celular</h2>
+      <div class="qr" id="qr"></div>
+      <p class="endereco" id="endereco"></p>
+      <div class="trilho"><span class="trilho-barra" id="trilhoBarra"></span></div>
+      <button class="voltar" id="btnVoltar">Voltar ao slide</button>
+    </div>
   </div>
 
-  <div class="status-offline" id="statusOffline">Reconectando ao servidor…</div>
+  <p class="aviso" id="aviso">Sem conexão com o servidor</p>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="totem.js"></script>
+  <script src="/totem/totem.js"></script>
 </body>
 </html>
