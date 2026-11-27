@@ -1,35 +1,36 @@
 /* ===========================================================================
    Natal no Jess Burger — o telão do totem.
-   Direção: clube de jazz à noite. Veludo ameixa, latão, luz de palco baixa.
-   A foto é o retrato pendurado na parede; todo o resto fica quieto.
+   Direção: a chapa à noite. Carvão, brasa, mel de queijo derretido e o
+   creme do pão. O verde do Natal entra com conta-gotas.
+   A foto é o retrato na parede; o botão é a única coisa que grita.
    =========================================================================== */
 
 @font-face {
-  font-family: "Fraunces";
-  src: url("/assets/fontes/fraunces.woff2") format("woff2-variations");
-  font-weight: 100 900;
+  font-family: "Alfa Slab One";
+  src: url("/assets/fontes/alfa-slab.woff2") format("woff2");
+  font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Jost";
-  src: url("/assets/fontes/jost.woff2") format("woff2-variations");
+  font-family: "Archivo";
+  src: url("/assets/fontes/archivo.woff2") format("woff2-variations");
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }
 
 :root {
-  --veludo: #190e1b;        /* ameixa quase preta, base do salão */
-  --brasa: #2a1118;         /* vinho queimado, base de baixo */
-  --latao: #c68f3c;         /* latão dos instrumentos */
-  --latao-fraco: #7d5a28;
-  --champanhe: #f0e3c8;     /* luz quente, cor do texto */
-  --pinho: #31503f;         /* verde escuro, usado com conta-gotas */
-  --rubi: #9e2436;
+  --carvao: #171210;        /* carvão, o preto quente da chapa */
+  --fumaca: #241b17;        /* marrom defumado */
+  --brasa: #e2541c;         /* a chama: a única cor que grita */
+  --mel: #f2a93b;           /* queijo derretido, batata dourada */
+  --brioche: #f7e7ce;       /* o pão: cor do texto */
+  --pinho: #27543e;         /* o verde do Natal, com conta-gotas */
+  --tomate: #bf2a1e;
 
-  --serifa: "Fraunces", Georgia, "Times New Roman", serif;
-  --geo: "Jost", "Futura", "Century Gothic", system-ui, sans-serif;
+  --placa: "Alfa Slab One", Rockwell, "Courier Bold", Georgia, serif;
+  --texto: "Archivo", "Helvetica Neue", system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -38,35 +39,35 @@ html, body { height: 100%; }
 
 body {
   overflow: hidden;
-  background: var(--veludo);
-  color: var(--champanhe);
-  font-family: var(--geo);
+  background: var(--carvao);
+  color: var(--brioche);
+  font-family: var(--texto);
   cursor: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-font-smoothing: antialiased;
 }
 
-/* o salão: ameixa no alto, brasa embaixo, refletor no chão */
+/* o salão: brasa subindo do chão, um fio de pinho no alto */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 0;
   background:
-    radial-gradient(120% 70% at 50% 118%, rgba(198, 143, 60, 0.3), transparent 62%),
-    radial-gradient(90% 60% at 18% -14%, rgba(158, 36, 54, 0.22), transparent 70%),
-    linear-gradient(176deg, var(--veludo) 0%, var(--brasa) 86%);
+    radial-gradient(130% 68% at 50% 119%, rgba(226, 84, 28, 0.34), transparent 60%),
+    radial-gradient(85% 55% at 88% -12%, rgba(39, 84, 62, 0.3), transparent 66%),
+    linear-gradient(174deg, var(--carvao) 0%, var(--fumaca) 88%);
 }
 
-/* vinheta: fecha os cantos como um palco */
+/* vinheta: fecha os cantos */
 body::after {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 3;
   pointer-events: none;
-  background: radial-gradient(100% 78% at 50% 44%, transparent 52%, rgba(10, 5, 11, 0.62) 100%);
+  background: radial-gradient(102% 80% at 50% 42%, transparent 54%, rgba(8, 5, 4, 0.6) 100%);
 }
 
 #poeira {
@@ -91,14 +92,14 @@ body::after {
 .moldura {
   position: relative;
   overflow: hidden;
-  border-radius: 3px;
-  background: #0a050b;
+  border-radius: 4px;
+  background: #0b0705;
   box-shadow:
-    0 0 0 1px rgba(198, 143, 60, 0.42),
-    0 0 0 9px rgba(12, 6, 13, 0.85),
-    0 0 0 10px rgba(198, 143, 60, 0.12),
-    0 42px 90px -30px rgba(0, 0, 0, 0.9),
-    0 0 130px -40px rgba(198, 143, 60, 0.3);
+    0 0 0 1px rgba(242, 169, 59, 0.46),
+    0 0 0 10px rgba(11, 7, 5, 0.9),
+    0 0 0 11px rgba(226, 84, 28, 0.16),
+    0 44px 92px -30px rgba(0, 0, 0, 0.92),
+    0 0 140px -42px rgba(226, 84, 28, 0.34);
 }
 
 .retrato {
@@ -108,7 +109,7 @@ body::after {
   background-size: cover;
   background-repeat: no-repeat;
   opacity: 0;
-  transition: opacity 1200ms cubic-bezier(.4, 0, .2, 1);
+  transition: opacity 1100ms cubic-bezier(.4, 0, .2, 1);
 }
 .retrato.no-ar {
   opacity: 1;
@@ -120,22 +121,23 @@ body::after {
   to   { transform: scale(1.07) translate3d(-1.1%, -1.4%, 0); }
 }
 
-/* chip discreto da foto que acabou de chegar */
+/* chip da foto que acabou de chegar */
 .recem {
   position: absolute;
   bottom: 18px;
   left: 18px;
   z-index: 2;
   display: none;
-  padding: 7px 15px 8px;
-  border: 1px solid rgba(198, 143, 60, 0.55);
-  border-radius: 2px;
-  background: rgba(13, 6, 14, 0.74);
+  padding: 8px 16px 9px;
+  border: 1px solid rgba(242, 169, 59, 0.5);
+  border-radius: 3px;
+  background: rgba(11, 7, 5, 0.78);
   backdrop-filter: blur(7px);
-  font-family: var(--serifa);
-  font-style: italic;
+  font-family: var(--texto);
+  font-weight: 600;
   font-size: clamp(13px, 1.5vmin, 19px);
-  color: var(--champanhe);
+  letter-spacing: 0.01em;
+  color: var(--mel);
 }
 .recem.no-ar { display: block; animation: chegou 900ms cubic-bezier(.2, .9, .2, 1); }
 @keyframes chegou {
@@ -149,28 +151,27 @@ body::after {
   inset: 0;
   display: grid;
   place-content: center;
-  gap: 14px;
+  gap: 16px;
   padding: 8vmin;
   text-align: center;
 }
 .vazia.fora { display: none; }
 
 .vazia-chamada {
-  font-family: var(--serifa);
-  font-weight: 400;
-  font-size: clamp(27px, 4.6vmin, 58px);
-  line-height: 1.18;
-  letter-spacing: -0.012em;
-  color: var(--champanhe);
-  max-width: 24ch;
+  font-family: var(--placa);
+  font-size: clamp(26px, 4.4vmin, 56px);
+  line-height: 1.1;
+  letter-spacing: -0.005em;
+  color: var(--brioche);
+  max-width: 18ch;
   margin-inline: auto;
 }
 .vazia-apoio {
   font-size: clamp(14px, 1.9vmin, 22px);
-  font-weight: 300;
-  color: rgba(240, 227, 200, 0.5);
+  font-weight: 400;
+  color: rgba(247, 231, 206, 0.52);
 }
-.vazia-apoio span { color: var(--latao); }
+.vazia-apoio span { color: var(--mel); font-weight: 600; }
 
 /* ----------------------------------------------------------------- rodapé */
 .rodape {
@@ -184,55 +185,44 @@ body::after {
 .conta      { order: 3; flex: 1 1 0; text-align: right; }
 
 .assinatura {
-  font-family: var(--serifa);
-  font-size: clamp(17px, 2.1vmin, 27px);
-  font-weight: 400;
-  letter-spacing: 0.006em;
-  color: rgba(240, 227, 200, 0.82);
+  font-family: var(--placa);
+  font-size: clamp(16px, 2vmin, 26px);
+  line-height: 1.1;
+  color: rgba(247, 231, 206, 0.9);
 }
 
 .conta {
   font-size: clamp(12px, 1.5vmin, 17px);
-  font-weight: 300;
-  letter-spacing: 0.02em;
-  color: rgba(198, 143, 60, 0.72);
+  font-weight: 400;
+  letter-spacing: 0.015em;
+  color: rgba(242, 169, 59, 0.75);
   font-variant-numeric: tabular-nums;
 }
 
-/* o convite: pílula fina de latão que respira devagar */
+/* o convite: chapa de brasa, a única coisa cheia de cor na tela */
 .convite {
   appearance: none;
-  padding: clamp(13px, 1.7vmin, 21px) clamp(30px, 4.4vmin, 58px);
-  border: 1px solid rgba(198, 143, 60, 0.58);
-  border-radius: 999px;
-  background: rgba(240, 227, 200, 0.035);
-  color: var(--champanhe);
-  font-family: var(--geo);
-  font-size: clamp(16px, 2.1vmin, 26px);
-  font-weight: 400;
-  letter-spacing: 0.035em;
+  padding: clamp(14px, 1.8vmin, 22px) clamp(32px, 4.6vmin, 60px);
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(177deg, var(--mel), var(--brasa) 72%);
+  color: #26120a;
+  font-family: var(--placa);
+  font-size: clamp(17px, 2.2vmin, 28px);
+  line-height: 1;
+  letter-spacing: 0.005em;
   cursor: pointer;
-  animation: respira 4.4s ease-in-out infinite;
-  transition: background 260ms ease, color 260ms ease, border-color 260ms ease;
+  box-shadow: 0 10px 30px -10px rgba(226, 84, 28, 0.8);
+  animation: brasa 4.2s ease-in-out infinite;
+  transition: transform 160ms ease, filter 200ms ease;
 }
-.convite:hover,
-.convite:focus-visible {
-  background: rgba(198, 143, 60, 0.16);
-  border-color: var(--latao);
-  outline: none;
-}
-.convite:focus-visible { box-shadow: 0 0 0 3px rgba(198, 143, 60, 0.35); }
-.convite:active { background: rgba(198, 143, 60, 0.3); }
+.convite:hover, .convite:focus-visible { filter: brightness(1.08); outline: none; }
+.convite:focus-visible { box-shadow: 0 0 0 4px rgba(242, 169, 59, 0.4); }
+.convite:active { transform: translateY(1px) scale(0.99); }
 
-@keyframes respira {
-  0%, 100% {
-    box-shadow: 0 0 0 rgba(198, 143, 60, 0), inset 0 0 0 rgba(198, 143, 60, 0);
-    border-color: rgba(198, 143, 60, 0.42);
-  }
-  50% {
-    box-shadow: 0 0 44px -6px rgba(198, 143, 60, 0.5), inset 0 0 26px -14px rgba(198, 143, 60, 0.7);
-    border-color: rgba(198, 143, 60, 0.95);
-  }
+@keyframes brasa {
+  0%, 100% { box-shadow: 0 10px 30px -12px rgba(226, 84, 28, 0.55); }
+  50%      { box-shadow: 0 10px 56px -8px rgba(242, 169, 59, 0.85); }
 }
 
 /* em tela estreita o botão fica sozinho na linha, com os dados embaixo */
@@ -246,7 +236,7 @@ body::after {
     order: 2;
   }
   .convite { order: 1; align-self: center; width: min(100%, 420px); }
-  .assinatura { flex: 0 0 auto; font-size: 16px; }
+  .assinatura { flex: 0 0 auto; font-size: 15px; }
   .conta { flex: 0 0 auto; font-size: 12.5px; text-align: right; }
 }
 
@@ -258,11 +248,11 @@ body::after {
   display: grid;
   place-items: center;
   padding: 6vmin;
-  background: rgba(13, 6, 14, 0.82);
-  backdrop-filter: blur(16px) saturate(0.8);
+  background: rgba(11, 7, 5, 0.85);
+  backdrop-filter: blur(16px) saturate(0.85);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 420ms ease;
+  transition: opacity 400ms ease;
 }
 .cortina.aberta { opacity: 1; pointer-events: auto; }
 
@@ -271,55 +261,54 @@ body::after {
   justify-items: center;
   gap: clamp(16px, 2.6vmin, 30px);
   padding: clamp(28px, 4.4vmin, 58px);
-  border: 1px solid rgba(198, 143, 60, 0.4);
-  border-radius: 4px;
-  background: linear-gradient(170deg, rgba(42, 17, 24, 0.96), rgba(25, 14, 27, 0.96));
-  box-shadow: 0 50px 110px -34px rgba(0, 0, 0, 0.92);
+  border: 1px solid rgba(242, 169, 59, 0.34);
+  border-radius: 6px;
+  background: linear-gradient(168deg, #2c201a, #17100d);
+  box-shadow: 0 50px 110px -34px rgba(0, 0, 0, 0.95);
   transform: translateY(16px) scale(0.985);
-  transition: transform 460ms cubic-bezier(.2, .9, .2, 1);
+  transition: transform 440ms cubic-bezier(.2, .9, .2, 1);
   text-align: center;
 }
 .cortina.aberta .cartao { transform: none; }
 
 .cartao h2 {
-  font-family: var(--serifa);
-  font-weight: 400;
-  font-size: clamp(21px, 3.1vmin, 40px);
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  max-width: 20ch;
+  font-family: var(--placa);
+  font-size: clamp(20px, 3vmin, 38px);
+  line-height: 1.14;
+  max-width: 17ch;
 }
 
 .qr {
   width: clamp(190px, 34vmin, 330px);
   aspect-ratio: 1;
   padding: clamp(11px, 1.7vmin, 19px);
-  background: var(--champanhe);
-  border-radius: 2px;
-  box-shadow: 0 0 60px -14px rgba(198, 143, 60, 0.6);
+  background: var(--brioche);
+  border-radius: 3px;
+  box-shadow: 0 0 66px -14px rgba(242, 169, 59, 0.7);
 }
 .qr svg { display: block; width: 100%; height: 100%; }
 
 .endereco {
   font-size: clamp(12.5px, 1.6vmin, 17px);
-  font-weight: 300;
-  letter-spacing: 0.04em;
-  color: rgba(198, 143, 60, 0.82);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  color: rgba(242, 169, 59, 0.85);
   word-break: break-all;
   max-width: 34ch;
 }
 
 .trilho {
   width: min(260px, 70%);
-  height: 1px;
-  background: rgba(198, 143, 60, 0.2);
+  height: 2px;
+  background: rgba(242, 169, 59, 0.18);
+  border-radius: 2px;
   overflow: hidden;
 }
 .trilho-barra {
   display: block;
   height: 100%;
   width: 100%;
-  background: var(--latao);
+  background: var(--brasa);
   transform-origin: left center;
 }
 
@@ -328,18 +317,17 @@ body::after {
   border: none;
   background: none;
   padding: 6px 2px;
-  color: rgba(240, 227, 200, 0.46);
-  font-family: var(--geo);
+  color: rgba(247, 231, 206, 0.5);
+  font-family: var(--texto);
   font-size: clamp(13px, 1.6vmin, 17px);
-  font-weight: 300;
-  letter-spacing: 0.03em;
+  font-weight: 400;
   cursor: pointer;
-  border-bottom: 1px solid rgba(240, 227, 200, 0.2);
+  border-bottom: 1px solid rgba(247, 231, 206, 0.22);
   transition: color 200ms ease, border-color 200ms ease;
 }
 .voltar:hover, .voltar:focus-visible {
-  color: var(--champanhe);
-  border-color: rgba(240, 227, 200, 0.6);
+  color: var(--brioche);
+  border-color: rgba(247, 231, 206, 0.6);
   outline: none;
 }
 
@@ -351,13 +339,12 @@ body::after {
   left: 50%;
   transform: translateX(-50%);
   padding: 7px 17px;
-  border: 1px solid rgba(158, 36, 54, 0.6);
+  border: 1px solid rgba(191, 42, 30, 0.7);
   border-radius: 999px;
-  background: rgba(42, 17, 24, 0.9);
+  background: rgba(36, 27, 23, 0.95);
   font-size: 13px;
-  font-weight: 300;
-  letter-spacing: 0.02em;
-  color: rgba(240, 227, 200, 0.82);
+  font-weight: 400;
+  color: rgba(247, 231, 206, 0.86);
   opacity: 0;
   transition: opacity 300ms ease;
   pointer-events: none;
@@ -366,20 +353,14 @@ body::after {
 
 /* ------------------------------------------------- telas largas (deitado) */
 @media (min-aspect-ratio: 1/1) {
-  .salao { grid-template-rows: 1fr auto; }
   .moldura { margin-inline: auto; width: min(100%, 165vh); }
 }
 
 /* --------------------------------------------- quem pediu menos movimento */
 @media (prefers-reduced-motion: reduce) {
   .retrato.no-ar { animation: none; }
-  .convite { animation: none; border-color: var(--latao); }
+  .convite { animation: none; }
   .recem.no-ar { animation: none; }
   .cartao { transition: none; transform: none; }
   #poeira { display: none; }
-}
-
-/* eixos da Fraunces: desenho mais quente e levemente torto, de cartaz */
-.assinatura, .vazia-chamada, .cartao h2, .recem, .contagem {
-  font-variation-settings: "opsz" 120, "SOFT" 58, "WONK" 1;
 }

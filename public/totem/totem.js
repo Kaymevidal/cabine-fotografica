@@ -194,7 +194,7 @@
   }
 
   // ---------------------------------------------------------------- poeira
-  /** poeira lenta atravessando a luz do palco */
+  /** brasas lentas subindo da chapa */
   function ligarPoeira() {
     const canvas = pegar('poeira');
     const ctx = canvas.getContext('2d');
@@ -207,7 +207,8 @@
         r: Math.random() * 1.7 + 0.5,
         vy: -(Math.random() * 0.17 + 0.05),
         vx: Math.random() * 0.1 - 0.05,
-        a: Math.random() * 0.3 + 0.07,
+        a: Math.random() * 0.32 + 0.08,
+        quente: Math.random() < 0.45,
         fase: Math.random() * Math.PI * 2,
       };
     }
@@ -228,7 +229,9 @@
         if (m.y < -8) motas[i] = nova(false);
         const brilho = m.a * (0.65 + 0.35 * Math.sin(tempo / 1500 + m.fase));
         ctx.beginPath();
-        ctx.fillStyle = `rgba(226, 186, 120, ${brilho})`;
+        ctx.fillStyle = m.quente
+          ? `rgba(242, 148, 59, ${brilho})`
+          : `rgba(247, 213, 165, ${brilho * 0.72})`;
         ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
         ctx.fill();
       }

@@ -26,10 +26,11 @@ No final, ela compartilha no Instagram pelo próprio celular.
   contagem 3-2-1, flash, conferir antes de enviar.
 - **8 efeitos natalinos**: Clássico, Nevasca, Luzes, Pisca-pisca, Estrelado,
   Presente, Retrô P&B e Polaroide.
-- **Identidade visual**: veludo ameixa, latão e champanhe, tipografia Fraunces e
-  Jost — a direção vem do nome da casa, não do Natal de plástico. As fontes ficam
-  no próprio projeto (`public/assets/fontes`), então o totem não depende da
-  internet do bar para renderizar certo.
+- **Identidade visual**: carvão, brasa, mel e o creme do pão — a direção vem da
+  chapa, não do Natal de plástico; o verde entra com conta-gotas. Tipografia Alfa
+  Slab One (placa de menu) e Archivo. As fontes ficam no próprio projeto
+  (`public/assets/fontes`), então o totem não depende da internet da casa para
+  renderizar certo.
 - **10 adesivos** que a pessoa arrasta com o dedo, gira e redimensiona com dois
   dedos, e tira tocando duas vezes.
 - **Compartilhar no Instagram** pelo menu nativo do celular (Web Share API), com
