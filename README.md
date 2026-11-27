@@ -24,8 +24,12 @@ No final, ela compartilha no Instagram pelo próprio celular.
   telão com o selo "acabou de chegar" e fica alguns segundos a mais na tela.
 - **Cabine no celular**: câmera ao vivo com o efeito já aplicado na prévia,
   contagem 3-2-1, flash, conferir antes de enviar.
-- **8 efeitos natalinos**: Clássico, Nevasca, Luzes, Pisca-pisca, Estrelado,
-  Presente, Retrô P&B e Polaroide.
+- **12 efeitos**, cinco deles seguindo o rosto pelo FaceMesh do MediaPipe:
+  Papai Noel (gorro e barba), só o gorro, Rena, Óculos de neve e o Abraço do
+  Nino — um urso polar nosso, desenhado do zero, com cachecol nas listras da
+  casa. O modelo fica em `public/assets/visao`, então roda sem internet.
+- **Autorização de imagem** antes da foto: sem o aceite o envio é recusado pelo
+  servidor, e o consentimento fica gravado no banco com data e versão do termo.
 - **Identidade visual**: carvão, brasa, mel e o creme do pão — a direção vem da
   chapa, não do Natal de plástico; o verde entra com conta-gotas. Tipografia Alfa
   Slab One (placa de menu) e Archivo. As fontes ficam no próprio projeto
@@ -36,7 +40,10 @@ No final, ela compartilha no Instagram pelo próprio celular.
 - **Compartilhar no Instagram** pelo menu nativo do celular (Web Share API), com
   download automático como alternativa.
 - **Painel de moderação** com senha para tirar foto imprópria do telão na hora.
-- **Sem banco de dados e sem serviço pago**: as fotos ficam na pasta `fotos/`.
+- **Acervo que não se apaga**: as fotos ficam na pasta `fotos/` e os dados em
+  SQLite (`fotos/natal.db`). O telão roda todas as fotos já tiradas, de todos os
+  eventos. O painel tira a foto do telão sem apagar o arquivo nem o
+  consentimento.
 
 ## Rodando
 
@@ -135,7 +142,7 @@ aplicativo nativo. A pessoa tira a foto lá e os efeitos são aplicados aqui.
 | `PUBLIC_URL` | endereço que vai no QR Code; vazio = IP da rede local |
 | `NOME_EVENTO` | título que aparece no totem e no celular |
 | `SENHA_PAINEL` | senha do `/painel` |
-| `MAX_FOTOS_SLIDE` | quantas fotos giram no slide |
+| `INSTAGRAM` | perfil impresso na foto e sugerido no story |
 | `SEGUNDOS_POR_FOTO` | tempo de cada foto na tela |
 
 ## Estrutura

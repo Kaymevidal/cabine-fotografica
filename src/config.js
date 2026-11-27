@@ -41,11 +41,12 @@ const config = {
   IP_REDE,
   PUBLIC_URL: (process.env.PUBLIC_URL || '').replace(/\/$/, '') || `http://${IP_REDE}:${PORT}`,
   NOME_EVENTO: process.env.NOME_EVENTO || 'Natal no Jess Burger',
+  INSTAGRAM: process.env.INSTAGRAM || '@jessburgerbr',
   SENHA_PAINEL: process.env.SENHA_PAINEL || 'jess2026',
-  MAX_FOTOS_SLIDE: Number(process.env.MAX_FOTOS_SLIDE || 60),
   SEGUNDOS_POR_FOTO: Number(process.env.SEGUNDOS_POR_FOTO || 6),
   PASTA_FOTOS: path.join(__dirname, '..', 'fotos'),
-  ARQUIVO_INDICE: path.join(__dirname, '..', 'fotos', 'indice.json'),
+  ARQUIVO_BANCO: path.join(__dirname, '..', 'fotos', 'natal.db'),
+  VERSAO_TERMO: process.env.VERSAO_TERMO || '2026-11-1',
   TAMANHO_MAX_MB: 12,
 };
 

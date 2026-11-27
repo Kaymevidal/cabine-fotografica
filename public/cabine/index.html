@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#190e1b" />
+  <meta name="theme-color" content="#ffffff" />
   <link rel="icon" href="/assets/favicon.png" type="image/png" />
   <title>Natal no Jess Burger — Tire sua foto</title>
   <link rel="stylesheet" href="cabine.css" />
@@ -20,7 +20,7 @@
     <h1 id="tituloEvento">Natal no Jess Burger</h1>
     <p class="inicio-texto">
       Escolha um efeito de Natal, tire a foto e ela entra no telão na mesma
-      hora. Depois você compartilha no seu Instagram.
+      hora. Depois você compartilha no seu story.
     </p>
     <button class="botao botao-grande" id="btnComecar">Tirar minha foto</button>
     <p class="inicio-aviso">A foto fica no telão durante o evento.</p>
@@ -33,6 +33,7 @@
     <canvas id="palco"></canvas>
     <video id="video" playsinline muted autoplay></video>
 
+    <p class="procurando" id="procurando">Chegue mais perto para eu achar seu rosto</p>
     <div class="contagem" id="contagem"></div>
     <div class="flash" id="flash"></div>
 
@@ -75,13 +76,13 @@
     <img id="previaPronto" alt="Sua foto" />
 
     <div class="pronto-acoes">
-      <button class="botao" id="btnCompartilhar">Compartilhar no Instagram</button>
+      <button class="botao" id="btnCompartilhar">Compartilhar no story</button>
       <button class="botao botao-secundario" id="btnBaixar">Salvar no celular</button>
       <button class="botao botao-fantasma" id="btnNovamente">Tirar outra foto</button>
     </div>
 
     <p class="pronto-dica" id="dicaInstagram">
-      No menu que abrir, escolha Instagram &rarr; Stories ou Feed.
+      Abrimos o menu do celular com a foto pronta: escolha Instagram &rarr; Stories.
     </p>
   </div>
 </section>
@@ -89,7 +90,7 @@
 <!-- ============================ erro de câmera ============================ -->
 <section class="tela" id="telaErroCamera">
   <div class="inicio">
-    <h1>Não consegui abrir a câmera</h1>
+    <h1>Abrir a câmera do celular</h1>
     <p class="inicio-texto" id="motivoErroCamera"></p>
     <label class="botao botao-grande" for="arquivoFoto">Usar a câmera do celular</label>
     <input type="file" id="arquivoFoto" accept="image/*" capture="user" hidden />
@@ -97,7 +98,47 @@
   </div>
 </section>
 
+<!-- ====================== termo de uso de imagem ========================= -->
+<div class="termo" id="termo" role="dialog" aria-modal="true" aria-labelledby="termoTitulo">
+  <div class="termo-caixa">
+    <h2 id="termoTitulo">Antes da foto: autorização de imagem</h2>
+
+    <p>
+      Esta cabine tira uma foto sua e usa ela de duas formas. Leia e decida:
+    </p>
+
+    <ul class="termo-lista">
+      <li>A foto aparece no <strong>telão do totem</strong>, aqui dentro da loja, durante o evento.</li>
+      <li>A <strong id="termoCasa">Jess Burger</strong> pode publicar a foto no Instagram
+          <strong id="termoPerfil">@jessburgerbr</strong> e nos stories do perfil.</li>
+      <li>A foto fica guardada no computador da loja junto com a data.</li>
+      <li>Você pode pedir para tirar a foto do telão e apagar a qualquer momento: é só falar com alguém da equipe.</li>
+    </ul>
+
+    <p>
+      Nada além da foto e da data é coletado. Nenhum dado seu é vendido ou
+      repassado para outra empresa.
+    </p>
+
+    <label class="termo-aceite" for="aceite">
+      <input type="checkbox" id="aceite" />
+      <span>Eu autorizo a exibição no telão e a publicação da minha foto no Instagram da casa.</span>
+    </label>
+
+    <div class="termo-acoes">
+      <button class="botao" id="btnAutorizar" disabled>Autorizar e tirar a foto</button>
+      <button class="botao botao-secundario" id="btnRecusar">Agora não</button>
+    </div>
+
+    <p class="termo-rodape">
+      Menor de 18 anos só com um responsável presente autorizando.
+      Se aparecer mais gente na foto, confirme com elas antes de enviar.
+    </p>
+  </div>
+</div>
+
 <script src="/socket.io/socket.io.js"></script>
+<script src="rosto.js"></script>
 <script src="efeitos.js"></script>
 <script src="cabine.js"></script>
 </body>

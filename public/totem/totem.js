@@ -36,11 +36,9 @@
   const vistas = new Set();
 
   // --------------------------------------------------------------- contador
+  // o contador saiu do telão; a conta continua só para a lógica interna
   function atualizarConta(valor) {
     quantidade = Math.max(0, valor);
-    el.conta.textContent = quantidade === 0
-      ? 'nenhuma foto ainda'
-      : `${quantidade} ${quantidade === 1 ? 'foto' : 'fotos'} nesta noite`;
   }
 
   // ----------------------------------------------------------------- slide
@@ -251,7 +249,6 @@
     if (typeof io === 'function') ligarSocket();
     else ligarBusca();
 
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) ligarPoeira();
     avancar();
 
     // tela cheia no primeiro toque: o navegador só libera com gesto

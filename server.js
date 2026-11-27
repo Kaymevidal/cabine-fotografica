@@ -31,7 +31,7 @@ const servidor = temCertificado
   : http.createServer(app);
 const io = new Server(servidor, { cors: { origin: '*' } });
 
-storage.carregar();
+storage.abrir();
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: `${config.TAMANHO_MAX_MB + 4}mb` }));
@@ -55,22 +55,23 @@ app.get('/api/config', async (_req, res) => {
   const qr = await qrDaCabine();
   res.json({
     nomeEvento: config.NOME_EVENTO,
+    instagram: config.INSTAGRAM,
     segundosPorFoto: config.SEGUNDOS_POR_FOTO,
-    maxFotosSlide: config.MAX_FOTOS_SLIDE,
+    versaoTermo: config.VERSAO_TERMO,
     urlCabine: qr.destino,
     qrSvg: qr.svg,
   });
 });
 
-app.get('/api/fotos', (req, res) => {
-  const limite = Math.min(Number(req.query.limite) || config.MAX_FOTOS_SLIDE, 500);
-  res.json({ total: storage.total(), fotos: storage.listar(limite) });
+// o telão roda o acervo inteiro, não só as fotos do dia
+app.get('/api/fotos', (_req, res) => {
+  res.json({ total: storage.total(), fotos: storage.listar() });
 });
 
 app.post('/api/fotos', (req, res) => {
   try {
-    const { imagem, efeito, apelido } = req.body || {};
-    const foto = storage.salvarFoto(imagem, { efeito, apelido });
+    const { imagem, efeito, consentiu, versaoTermo } = req.body || {};
+    const foto = storage.salvarFoto(imagem, { efeito, consentiu, versaoTermo });
     io.emit('foto:nova', foto);           // o totem ja coloca na frente do slide
     console.log(`[foto] ${foto.arquivo} (efeito: ${foto.efeito})`);
     res.status(201).json({ ok: true, foto });
@@ -90,14 +91,15 @@ function exigirSenha(req, res, next) {
 }
 
 app.get('/api/painel/fotos', exigirSenha, (_req, res) => {
-  res.json({ total: storage.total(), fotos: storage.listar(500) });
+  res.json({ total: storage.total(), fotos: storage.listarTudo() });
 });
 
+// o painel tira do telão, não apaga: o arquivo e o consentimento continuam
 app.delete('/api/painel/fotos/:id', exigirSenha, (req, res) => {
-  const removida = storage.remover(req.params.id);
-  if (!removida) return res.status(404).json({ ok: false, erro: 'Foto nao encontrada.' });
+  const ocultou = storage.ocultar(req.params.id);
+  if (!ocultou) return res.status(404).json({ ok: false, erro: 'Foto nao encontrada.' });
   io.emit('foto:removida', { id: req.params.id });
-  console.log(`[painel] foto ${req.params.id} removida`);
+  console.log(`[painel] foto ${req.params.id} saiu do telao (arquivo mantido)`);
   res.json({ ok: true });
 });
 

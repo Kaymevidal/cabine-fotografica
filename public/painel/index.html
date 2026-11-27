@@ -63,7 +63,7 @@
       sessionStorage.setItem('senhaPainel', senha);
       el('entrar').style.display = 'none';
       el('aviso').textContent = '';
-      el('resumo').textContent = `${dados.total} foto(s) no slide`;
+      el('resumo').textContent = `${dados.total} no telão de ${dados.fotos.length} guardadas`;
       pintar(dados.fotos);
     }
 
@@ -82,9 +82,9 @@
           <figcaption><span>${hora} &middot; ${foto.efeito}</span></figcaption>`;
         const botao = document.createElement('button');
         botao.className = 'apagar';
-        botao.textContent = 'tirar do slide';
+        botao.textContent = 'tirar do telão';
         botao.onclick = async () => {
-          if (!confirm('Tirar esta foto do telão?')) return;
+          if (!confirm('Tirar esta foto do telão? O arquivo continua guardado.')) return;
           await fetch(`/api/painel/fotos/${foto.id}`, { method: 'DELETE', headers: { 'x-senha': senha } });
           carregar();
         };
