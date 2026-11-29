@@ -11,7 +11,8 @@
     "espelhar": "node scripts/espelhar-web.js",
     "teste": "node testes/salvar.js && node testes/queda.js",
     "teste:espelho": "node testes/espelho.js",
-    "empacotar": "node scripts/empacotar.js"
+    "empacotar": "node scripts/empacotar.js",
+    "teste:armazem": "node testes/armazem-blob.js"
   },
   "engines": {
     "node": ">=22.5"

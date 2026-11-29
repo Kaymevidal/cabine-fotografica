@@ -46,11 +46,19 @@ const LIMITE_MEMORIA = 12;
 let pg = null;
 let preparado = null;
 
+/* Neon e Supabase exigem TLS e entregam certificado da cadeia deles; em
+   serverless não há CA local para validar, então basta cifrar. Um Postgres
+   na própria máquina normalmente nem fala TLS, e aí pedir SSL derruba a
+   conexão com "the server does not support SSL connections". */
+const LOCAL = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(URL_BANCO)
+  || /[?&]sslmode=disable/.test(URL_BANCO);
+
 function cliente() {
   if (!pg) pg = require('pg');
-  // Neon e Supabase exigem TLS e entregam certificado da cadeia deles;
-  // em serverless não há CA local para validar, então basta cifrar.
-  return new pg.Client({ connectionString: URL_BANCO, ssl: { rejectUnauthorized: false } });
+  return new pg.Client({
+    connectionString: URL_BANCO,
+    ssl: LOCAL ? false : { rejectUnauthorized: false },
+  });
 }
 
 const ESQUEMA = `

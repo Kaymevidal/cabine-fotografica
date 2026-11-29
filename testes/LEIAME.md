@@ -28,3 +28,16 @@ npm run espelhar
 PORT=3200 node scripts/servir-espelho.js
 npm run teste:espelho
 ```
+
+## Onde as fotos ficam (versão web)
+
+```
+npm run teste:armazem                      # Vercel Blob, com um dublê local
+DATABASE_URL=postgres://... node testes/armazem-postgres.js
+```
+
+- `armazem-blob.js` — sobe um "blob store" de mentira num HTTP local e roda
+  o driver de verdade em cima dele: gravar, listar, esconder, devolver,
+  sobreviver a uma cópia nova da função.
+- `armazem-postgres.js` — o mesmo contra um Postgres real. **Apaga as
+  tabelas antes de rodar**: nunca aponte para um banco com foto de cliente.
