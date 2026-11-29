@@ -5,3 +5,9 @@ fotos/*
 *.log
 .DS_Store
 certs/
+
+# saida do empacotador e do bundler
+build/
+dist/
+# pasta de dados do totem: fotos de clientes nunca vao para o repositorio
+Fotos Natal/

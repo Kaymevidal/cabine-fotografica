@@ -10,14 +10,14 @@
     "certificado": "node scripts/certificado.js",
     "espelhar": "node scripts/espelhar-web.js",
     "teste": "node testes/salvar.js && node testes/queda.js",
-    "teste:espelho": "node testes/espelho.js"
+    "teste:espelho": "node testes/espelho.js",
+    "empacotar": "node scripts/empacotar.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.5"
   },
   "dependencies": {
     "archiver": "^7.0.1",
-    "better-sqlite3": "^13.2.0",
     "express": "^4.21.2",
     "qrcode": "^1.5.4",
     "socket.io": "^4.8.1"

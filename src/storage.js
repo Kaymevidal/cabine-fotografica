@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const Database = require('better-sqlite3');
+const Database = require('./sqlite');
 const config = require('./config');
 
 /**
@@ -22,8 +22,33 @@ function garantirPasta() {
   }
 }
 
+/**
+ * Quem ja rodava a versao antiga tem tudo em "fotos/". A pasta passou a
+ * se chamar "Fotos Natal" e fica junto do executavel; mover o conteudo e
+ * obrigacao do programa, nao tarefa do dono da casa. Copia em vez de
+ * mover: se algo der errado no meio, o original continua la.
+ */
+function trazerDaPastaAntiga() {
+  const antiga = config.PASTA_ANTIGA;
+  const nova = config.PASTA_FOTOS;
+  if (!antiga || antiga === nova) return;
+  if (!fs.existsSync(path.join(antiga, 'natal.db'))) return;
+  if (fs.existsSync(path.join(nova, 'natal.db'))) return;   // ja migrado
+
+  let copiados = 0;
+  for (const nome of fs.readdirSync(antiga)) {
+    const origem = path.join(antiga, nome);
+    if (!fs.statSync(origem).isFile()) continue;
+    fs.copyFileSync(origem, path.join(nova, nome));
+    copiados += 1;
+  }
+  console.log(`[banco] ${copiados} arquivo(s) trazidos de "fotos" para "${path.basename(nova)}"`);
+  console.log('[banco] a pasta antiga continua ali; apague quando quiser');
+}
+
 function abrir() {
   garantirPasta();
+  trazerDaPastaAntiga();
   bd = new Database(config.ARQUIVO_BANCO);
   bd.pragma('journal_mode = WAL');
   bd.exec(`

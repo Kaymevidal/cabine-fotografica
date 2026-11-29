@@ -1,0 +1,403 @@
+'use strict';
+
+/**
+ * Onde as fotos ficam de verdade.
+ *
+ * A primeira versão desta demonstração guardava tudo na memória da função.
+ * Na Vercel isso não é armazenamento nenhum: a plataforma recicla e
+ * multiplica cópias da função, cada uma com a sua memória. Fotos de
+ * clientes sumiram por causa disso — e o teto de 12 fotos por cópia
+ * apagava as mais antigas mesmo sem reciclagem.
+ *
+ * Três modos, escolhidos pelas variáveis de ambiente que existirem:
+ *
+ *   DATABASE_URL           -> Postgres (Neon, Supabase, qualquer um).
+ *                             Guarda foto, ajuste e presença. É o modo bom.
+ *   BLOB_READ_WRITE_TOKEN  -> Vercel Blob. Imagem na CDN, resto num JSON.
+ *   nenhuma                -> memória, e quem chama avisa na tela que as
+ *                             fotos NÃO estão sendo guardadas.
+ *
+ * Sem variável nenhuma o módulo não finge que salvou.
+ */
+
+const URL_BANCO = process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
+const TOKEN_BLOB = process.env.BLOB_READ_WRITE_TOKEN || '';
+
+const TIPO = URL_BANCO ? 'postgres' : TOKEN_BLOB ? 'blob' : 'memoria';
+
+const AJUSTES_PADRAO = {
+  // fade corte deslizar empurrar zoom cortina cartao estouro subir
+  transicao: 'fade',
+  segundosPorFoto: 6,
+  ordem: 'recentes',
+  segundosCortina: 25,
+  mostrarRecem: true,
+};
+
+const VALIDADE_PRESENCA = 15000;
+
+/* Sem banco a lista tem de caber na memória de uma cópia da função. Com
+   banco não há teto: apagar foto de cliente para caber num limite é
+   justamente o que não pode acontecer. */
+const LIMITE_MEMORIA = 12;
+
+/* ========================================================== postgres */
+
+let pg = null;
+let preparado = null;
+
+function cliente() {
+  if (!pg) pg = require('pg');
+  // Neon e Supabase exigem TLS e entregam certificado da cadeia deles;
+  // em serverless não há CA local para validar, então basta cifrar.
+  return new pg.Client({ connectionString: URL_BANCO, ssl: { rejectUnauthorized: false } });
+}
+
+const ESQUEMA = `
+  CREATE TABLE IF NOT EXISTS fotos (
+    id            TEXT PRIMARY KEY,
+    tipo          TEXT NOT NULL,
+    imagem        BYTEA NOT NULL,
+    efeito        TEXT NOT NULL DEFAULT 'natural',
+    criada_em     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    oculta        BOOLEAN NOT NULL DEFAULT false,
+    publicar      BOOLEAN NOT NULL DEFAULT false,
+    consentida_em TIMESTAMPTZ,
+    versao_termo  TEXT
+  );
+  CREATE INDEX IF NOT EXISTS fotos_criada_em ON fotos (criada_em DESC);
+  CREATE TABLE IF NOT EXISTS ajustes (
+    chave TEXT PRIMARY KEY,
+    valor JSONB NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS presencas (
+    id        TEXT PRIMARY KEY,
+    tela      TEXT NOT NULL,
+    vista_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+`;
+
+/** roda uma consulta numa conexão própria; em serverless isso é o normal */
+async function sql(texto, valores = []) {
+  const c = cliente();
+  await c.connect();
+  try {
+    return await c.query(texto, valores);
+  } finally {
+    await c.end().catch(() => {});
+  }
+}
+
+/** cria as tabelas na primeira chamada da cópia da função */
+function preparar() {
+  if (!preparado) {
+    preparado = sql(ESQUEMA).catch((erro) => {
+      preparado = null;              // deixa tentar de novo no próximo pedido
+      throw erro;
+    });
+  }
+  return preparado;
+}
+
+/* ============================================================== blob */
+
+let blobSdk = null;
+const cacheBlob = { em: 0, estado: null, url: '' };
+const CAMINHO_ESTADO = 'estado.json';
+
+function sdk() {
+  if (!blobSdk) blobSdk = require('@vercel/blob');
+  return blobSdk;
+}
+
+async function lerBlob({ fresco = false } = {}) {
+  if (!fresco && cacheBlob.estado && Date.now() - cacheBlob.em < 1000) return cacheBlob.estado;
+  const vazio = { ajustes: { ...AJUSTES_PADRAO }, fotos: [], presencas: {} };
+  try {
+    if (!cacheBlob.url) {
+      const { blobs } = await sdk().list({ prefix: CAMINHO_ESTADO, limit: 1, token: TOKEN_BLOB });
+      cacheBlob.url = blobs.length ? blobs[0].url : '';
+    }
+    if (!cacheBlob.url) { cacheBlob.estado = vazio; cacheBlob.em = Date.now(); return vazio; }
+    // ?v= fura o cache de borda: o telão precisa da lista de agora
+    const r = await fetch(`${cacheBlob.url}?v=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`estado.json respondeu ${r.status}`);
+    const lido = await r.json();
+    cacheBlob.estado = {
+      ajustes: { ...AJUSTES_PADRAO, ...(lido.ajustes || {}) },
+      fotos: Array.isArray(lido.fotos) ? lido.fotos : [],
+      presencas: lido.presencas || {},
+    };
+    cacheBlob.em = Date.now();
+    return cacheBlob.estado;
+  } catch (erro) {
+    if (cacheBlob.estado) return cacheBlob.estado;   // não apaga a galeria por uma leitura ruim
+    throw erro;
+  }
+}
+
+async function gravarBlob(estado) {
+  const { url } = await sdk().put(CAMINHO_ESTADO, JSON.stringify(estado), {
+    access: 'public',
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    contentType: 'application/json',
+    cacheControlMaxAge: 0,
+    token: TOKEN_BLOB,
+  });
+  cacheBlob.url = url;
+  cacheBlob.estado = estado;
+  cacheBlob.em = Date.now();
+}
+
+/* ============================================================ memória */
+
+const chaveMemoria = Symbol.for('natal.jess.estado');
+if (!globalThis[chaveMemoria]) {
+  globalThis[chaveMemoria] = {
+    ajustes: { ...AJUSTES_PADRAO },
+    fotos: [],
+    presencas: {},
+  };
+}
+const memoria = globalThis[chaveMemoria];
+
+/* =========================================================== fachada */
+
+const semBytes = (f) => ({
+  id: f.id,
+  efeito: f.efeito,
+  criadaEm: f.criadaEm,
+  oculta: Boolean(f.oculta),
+  publicar: Boolean(f.publicar),
+  consentidaEm: f.consentidaEm || null,
+  versaoTermo: f.versaoTermo || null,
+});
+
+async function listar() {
+  if (TIPO === 'postgres') {
+    await preparar();
+    const { rows } = await sql(
+      `SELECT id, efeito, criada_em, oculta, publicar, consentida_em, versao_termo
+         FROM fotos ORDER BY criada_em DESC`
+    );
+    return rows.map((l) => ({
+      id: l.id,
+      efeito: l.efeito,
+      criadaEm: new Date(l.criada_em).toISOString(),
+      oculta: l.oculta,
+      publicar: l.publicar,
+      consentidaEm: l.consentida_em ? new Date(l.consentida_em).toISOString() : null,
+      versaoTermo: l.versao_termo,
+    }));
+  }
+  if (TIPO === 'blob') return (await lerBlob()).fotos.map(semBytes);
+  return memoria.fotos.map(semBytes);
+}
+
+async function inserir(foto) {
+  if (TIPO === 'postgres') {
+    await preparar();
+    await sql(
+      `INSERT INTO fotos (id, tipo, imagem, efeito, criada_em, oculta, publicar,
+                          consentida_em, versao_termo)
+       VALUES ($1,$2,$3,$4,$5,false,$6,$7,$8)`,
+      [foto.id, foto.tipo, foto.buffer, foto.efeito, foto.criadaEm,
+        foto.publicar, foto.consentidaEm, foto.versaoTermo],
+    );
+    return;
+  }
+  if (TIPO === 'blob') {
+    const extensao = foto.tipo === 'image/png' ? 'png' : 'jpg';
+    const { url } = await sdk().put(`fotos/${foto.id}.${extensao}`, foto.buffer, {
+      access: 'public',
+      addRandomSuffix: false,
+      contentType: foto.tipo,
+      token: TOKEN_BLOB,
+    });
+    // relê na hora de gravar: duas pessoas tirando foto ao mesmo tempo é o
+    // caso normal numa fila de totem, e a segunda não pode apagar a primeira
+    const estado = await lerBlob({ fresco: true });
+    estado.fotos.unshift({ ...semBytes(foto), url });
+    await gravarBlob(estado);
+    return;
+  }
+  memoria.fotos.unshift({ ...foto });
+  if (memoria.fotos.length > LIMITE_MEMORIA) memoria.fotos.length = LIMITE_MEMORIA;
+}
+
+/** devolve { buffer, tipo } ou null; no Blob devolve { redirecionar } */
+async function imagem(id) {
+  if (TIPO === 'postgres') {
+    await preparar();
+    const { rows } = await sql('SELECT tipo, imagem FROM fotos WHERE id = $1', [id]);
+    if (!rows.length) return null;
+    return { buffer: rows[0].imagem, tipo: rows[0].tipo };
+  }
+  if (TIPO === 'blob') {
+    const achada = (await lerBlob()).fotos.find((f) => f.id === id);
+    return achada ? { redirecionar: achada.url } : null;
+  }
+  const f = memoria.fotos.find((x) => x.id === id);
+  return f ? { buffer: f.buffer, tipo: f.tipo } : null;
+}
+
+async function ajustes() {
+  if (TIPO === 'postgres') {
+    await preparar();
+    const { rows } = await sql('SELECT chave, valor FROM ajustes');
+    const guardados = {};
+    rows.forEach((l) => { guardados[l.chave] = l.valor; });
+    return { ...AJUSTES_PADRAO, ...guardados };
+  }
+  if (TIPO === 'blob') return (await lerBlob()).ajustes;
+  return memoria.ajustes;
+}
+
+async function guardarAjustes(parcial) {
+  const limpos = {};
+  Object.keys(AJUSTES_PADRAO).forEach((k) => {
+    if (parcial[k] !== undefined) limpos[k] = parcial[k];
+  });
+  if (!Object.keys(limpos).length) return ajustes();
+
+  if (TIPO === 'postgres') {
+    await preparar();
+    for (const [chave, valor] of Object.entries(limpos)) {
+      await sql(
+        `INSERT INTO ajustes (chave, valor) VALUES ($1, $2::jsonb)
+         ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor`,
+        [chave, JSON.stringify(valor)],
+      );
+    }
+    return ajustes();
+  }
+  if (TIPO === 'blob') {
+    const estado = await lerBlob({ fresco: true });
+    Object.assign(estado.ajustes, limpos);
+    await gravarBlob(estado);
+    return estado.ajustes;
+  }
+  Object.assign(memoria.ajustes, limpos);
+  return memoria.ajustes;
+}
+
+/** o Salvar do painel: fotos e ajustes de uma vez */
+async function aplicar({ ajustes: novos, ocultar = [], devolver = [] }) {
+  let tirou = 0;
+  let voltou = 0;
+
+  if (TIPO === 'postgres') {
+    await preparar();
+    if (devolver.length) {
+      const r = await sql('UPDATE fotos SET oculta = false WHERE id = ANY($1) AND oculta', [devolver]);
+      voltou = r.rowCount;
+    }
+    if (ocultar.length) {
+      const r = await sql('UPDATE fotos SET oculta = true WHERE id = ANY($1) AND NOT oculta', [ocultar]);
+      tirou = r.rowCount;
+    }
+  } else if (TIPO === 'blob') {
+    const estado = await lerBlob({ fresco: true });
+    estado.fotos.forEach((f) => {
+      if (devolver.includes(f.id) && f.oculta) { f.oculta = false; voltou += 1; }
+      if (ocultar.includes(f.id) && !f.oculta) { f.oculta = true; tirou += 1; }
+    });
+    if (novos && Object.keys(novos).length) {
+      Object.keys(AJUSTES_PADRAO).forEach((k) => {
+        if (novos[k] !== undefined) estado.ajustes[k] = novos[k];
+      });
+    }
+    await gravarBlob(estado);
+    return { tirou, voltou, ajustes: estado.ajustes };
+  } else {
+    memoria.fotos.forEach((f) => {
+      if (devolver.includes(f.id) && f.oculta) { f.oculta = false; voltou += 1; }
+      if (ocultar.includes(f.id) && !f.oculta) { f.oculta = true; tirou += 1; }
+    });
+  }
+
+  const finais = novos && Object.keys(novos).length
+    ? await guardarAjustes(novos)
+    : await ajustes();
+  return { tirou, voltou, ajustes: finais };
+}
+
+/* ---------------------------------------------------------- presença */
+
+async function baterPonto(id, tela) {
+  if (!id) return;
+  if (TIPO === 'postgres') {
+    await preparar();
+    await sql(
+      `INSERT INTO presencas (id, tela, vista_em) VALUES ($1, $2, now())
+       ON CONFLICT (id) DO UPDATE SET tela = EXCLUDED.tela, vista_em = now()`,
+      [String(id), String(tela || 'desconhecida')],
+    );
+    return;
+  }
+  const alvo = TIPO === 'blob' ? (await lerBlob({ fresco: true })) : memoria;
+  alvo.presencas[String(id)] = { tela: tela || 'desconhecida', em: Date.now() };
+  if (TIPO === 'blob') await gravarBlob(alvo);
+}
+
+async function telasVivas() {
+  if (TIPO === 'postgres') {
+    await preparar();
+    const { rows } = await sql(
+      `WITH limpeza AS (
+         DELETE FROM presencas WHERE vista_em < now() - interval '15 seconds'
+       )
+       SELECT count(*)::int AS n FROM presencas
+        WHERE tela = 'totem' AND vista_em >= now() - interval '15 seconds'`,
+    );
+    return rows[0] ? rows[0].n : 0;
+  }
+  const alvo = TIPO === 'blob' ? (await lerBlob()) : memoria;
+  const corte = Date.now() - VALIDADE_PRESENCA;
+  let n = 0;
+  for (const id of Object.keys(alvo.presencas)) {
+    const ponto = alvo.presencas[id];
+    if (ponto.em < corte) delete alvo.presencas[id];
+    else if (ponto.tela === 'totem') n += 1;
+  }
+  return n;
+}
+
+/* ------------------------------------------------------- diagnóstico */
+
+async function saude() {
+  const base = {
+    armazenamento: TIPO,
+    guarda_de_verdade: TIPO !== 'memoria',
+  };
+  if (TIPO === 'memoria') {
+    base.aviso = 'As fotos NAO estao sendo guardadas: vivem na memoria da funcao '
+      + 'e somem a cada deploy ou reciclagem. Ligue um Postgres (DATABASE_URL) '
+      + 'ou um Blob store (BLOB_READ_WRITE_TOKEN) ao projeto.';
+    return base;
+  }
+  try {
+    const lista = await listar();
+    base.fotos_guardadas = lista.length;
+    base.ok = true;
+  } catch (erro) {
+    base.ok = false;
+    base.erro = erro.message;
+  }
+  return base;
+}
+
+module.exports = {
+  TIPO,
+  AJUSTES_PADRAO,
+  listar,
+  inserir,
+  imagem,
+  ajustes,
+  guardarAjustes,
+  aplicar,
+  baterPonto,
+  telasVivas,
+  saude,
+};
