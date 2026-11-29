@@ -90,7 +90,9 @@ body::after  { bottom: 0; }
   position: absolute;
   inset: 0;
   background-position: center;
-  background-size: cover;
+  /* a foto cabe inteira: agora cada câmera entrega uma proporção diferente
+     e cortar cabeça de gente no telão não é opção */
+  background-size: contain;
   background-repeat: no-repeat;
   opacity: 0;
 }
@@ -357,9 +359,9 @@ body::after  { bottom: 0; }
 }
 .aviso.no-ar { opacity: 1; }
 
-/* ------------------------------------------------- telas largas (deitado) */
+/* telas largas em pé (tablet deitado sem ser TV): centraliza a moldura */
 @media (min-aspect-ratio: 1/1) {
-  .moldura { margin-inline: auto; width: min(100%, 165vh); }
+  body:not(.tv) .moldura { margin-inline: auto; width: min(100%, 165vh); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -367,3 +369,80 @@ body::after  { bottom: 0; }
   .recem.no-ar { animation: none; }
   .cortina.aberta .cartao { animation: none; }
 }
+
+/* ===========================================================================
+   Televisão — tela deitada
+
+   O mesmo sistema roda em duas telas bem diferentes: o totem em pé, onde a
+   pessoa toca para abrir o código, e a televisão deitada, pendurada na
+   parede, onde ninguém alcança. Na televisão o código fica sempre na tela,
+   num trilho ao lado da foto, e a margem de segurança cobre o overscan que
+   muita TV ainda corta.
+   =========================================================================== */
+
+.trilho-tv { display: none; }
+
+body.tv .salao {
+  grid-template-rows: 1fr;
+  grid-template-columns: 1fr clamp(240px, 27vw, 420px);
+  gap: clamp(20px, 2.4vw, 46px);
+  /* margem de segurança: televisão corta a beirada */
+  padding: clamp(28px, 3.6vmin, 64px) clamp(30px, 3.4vw, 70px);
+}
+
+body.tv .rodape { display: none; }
+
+body.tv .trilho-tv {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(10px, 1.4vh, 22px);
+  text-align: center;
+}
+
+body.tv .tv-evento {
+  font-family: var(--placa);
+  font-size: clamp(15px, 1.5vw, 27px);
+  line-height: 1.15;
+  color: var(--grafite);
+}
+
+body.tv .tv-chamada {
+  font-family: var(--placa);
+  font-size: clamp(30px, 3.3vw, 62px);
+  line-height: 1.05;
+  color: var(--tinta);
+}
+
+body.tv .tv-qr {
+  width: min(100%, clamp(170px, 19vw, 320px));
+  aspect-ratio: 1;
+  padding: clamp(9px, 0.9vw, 18px);
+  background: var(--branco);
+  border: clamp(4px, 0.45vw, 9px) solid var(--tinta);
+}
+body.tv .tv-qr svg { display: block; width: 100%; height: 100%; }
+
+body.tv .tv-passo {
+  font-size: clamp(13px, 1.15vw, 22px);
+  font-weight: 600;
+  color: var(--tinta);
+}
+
+body.tv .tv-endereco {
+  font-size: clamp(11px, 0.85vw, 16px);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--grafite);
+  word-break: break-all;
+  max-width: 24ch;
+}
+
+/* o sinal da foto nova fica maior: na TV se vê de longe */
+body.tv .recem { font-size: clamp(15px, 1.2vw, 24px); padding: 11px 22px 12px; }
+
+/* a moldura ocupa a coluna da esquerda inteira */
+body.tv .moldura { width: 100%; margin-inline: 0; }
+
+body.tv .vazia-chamada { font-size: clamp(24px, 2.6vw, 54px); }
+body.tv .vazia-apoio { font-size: clamp(13px, 1.1vw, 22px); }

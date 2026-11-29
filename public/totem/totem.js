@@ -18,9 +18,15 @@
     vazia: pegar('vazia'),
     conta: pegar('conta'),
     qr: pegar('qr'),
+    qrFixo: pegar('qrFixo'),
+    tvEvento: pegar('tvEvento'),
+    tvEndereco: pegar('tvEndereco'),
+    assinatura: pegar('assinatura'),
     endereco: pegar('endereco'),
     cortina: pegar('cortina'),
     trilhoBarra: pegar('trilhoBarra'),
+    trilhoTv: pegar('trilhoTv'),
+    vaziaApoio: pegar('vaziaApoio'),
     btnConvite: pegar('btnConvite'),
     btnVoltar: pegar('btnVoltar'),
     aviso: pegar('aviso'),
@@ -180,15 +186,43 @@
     avancar();
   }
 
+  /* ----------------------------------------------------------- formato
+     Totem em pé: a pessoa toca em "Tire a sua" e o código abre.
+     Televisão deitada: ninguém alcança a tela, então o código fica sempre
+     visível num trilho ao lado da foto.
+     Dá para forçar um dos dois com ?modo=tv ou ?modo=totem.              */
+  function ajustarFormato() {
+    const pedido = new URLSearchParams(location.search).get('modo');
+    const deitada = window.innerWidth / window.innerHeight > 1.1;
+    const tv = pedido === 'tv' || (pedido !== 'totem' && deitada);
+    document.body.classList.toggle('tv', tv);
+    el.trilhoTv?.setAttribute('aria-hidden', String(!tv));
+    if (el.vaziaApoio) {
+      el.vaziaApoio.innerHTML = tv
+        ? 'Aponte a câmera do celular para o código ao lado.'
+        : 'Toque em <span>Tire a sua</span> para abrir o código.';
+    }
+    return tv;
+  }
+
+  ajustarFormato();
+  window.addEventListener('resize', ajustarFormato);
+
   async function carregarConfig() {
     try {
       const dados = await (await fetch('/api/config')).json();
       if (dados.ajustes) ajustes = { ...ajustes, ...dados.ajustes };
+      const endereco = dados.urlCabine.replace(/^https?:\/\//, '');
       el.qr.innerHTML = dados.qrSvg;
-      el.endereco.textContent = dados.urlCabine.replace(/^https?:\/\//, '');
+      el.qrFixo.innerHTML = dados.qrSvg;
+      el.endereco.textContent = endereco;
+      el.tvEndereco.textContent = endereco;
+      el.tvEvento.textContent = dados.nomeEvento;
+      el.assinatura.textContent = dados.nomeEvento;
       document.title = dados.nomeEvento;
     } catch (_) {
       el.endereco.textContent = 'servidor fora do ar';
+      el.tvEndereco.textContent = 'servidor fora do ar';
     }
   }
 
