@@ -41,6 +41,8 @@ const config = {
   IP_REDE,
   PUBLIC_URL: (process.env.PUBLIC_URL || '').replace(/\/$/, '') || `http://${IP_REDE}:${PORT}`,
   NOME_EVENTO: process.env.NOME_EVENTO || 'Natal no Jess Burger',
+  // o nome da casa aparece no painel; o do evento, no telão
+  NOME_CASA: process.env.NOME_CASA || 'Jess Burger',
   INSTAGRAM: process.env.INSTAGRAM || '@jessburgerbr',
   SENHA_PAINEL: process.env.SENHA_PAINEL || 'jess2026',
   SEGUNDOS_POR_FOTO: Number(process.env.SEGUNDOS_POR_FOTO || 6),

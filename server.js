@@ -56,6 +56,7 @@ app.get('/api/config', async (_req, res) => {
   const qr = await qrDaCabine();
   res.json({
     nomeEvento: config.NOME_EVENTO,
+    nomeCasa: config.NOME_CASA,
     instagram: config.INSTAGRAM,
     versaoTermo: config.VERSAO_TERMO,
     urlCabine: qr.destino,
@@ -107,7 +108,7 @@ app.delete('/api/painel/fotos/:id', exigirSenha, (req, res) => {
 
 // ------------------------------------------------------- ajustes do slide
 app.get('/api/painel/ajustes', exigirSenha, (_req, res) => {
-  res.json({ ok: true, ajustes: storage.ajustes() });
+  res.json({ ok: true, ajustes: storage.ajustes(), nomeCasa: config.NOME_CASA });
 });
 
 app.put('/api/painel/ajustes', exigirSenha, (req, res) => {

@@ -6,8 +6,10 @@
 
   const { EFEITOS, ADESIVOS, desenharAdesivo, marcaDaCasa } = window.Natal;
 
-  const LARGURA = 1080;
-  const ALTURA = 1440;
+  // A foto sai no enquadramento que a câmera entrega, sem recorte nenhum.
+  // Só limitamos o lado maior, para o arquivo não ficar gigante.
+  const LADO_MAIOR = 1600;
+  const saida = { l: 1080, a: 1440 };
 
   const el = (id) => document.getElementById(id);
 
@@ -81,7 +83,9 @@
     const ao = fonte.tipo === 'video' ? elemento.videoHeight : elemento.naturalHeight;
     if (!lo || !ao) return;
 
-    const escala = Math.max(largura / lo, altura / ao);
+    // a tela de desenho tem a proporção da fonte, então isto não recorta;
+    // se por algum motivo não bater, cabe inteira e sobra margem
+    const escala = Math.min(largura / lo, altura / ao);
     const l = lo * escala;
     const a = ao * escala;
     const x = (largura - l) / 2;
@@ -129,6 +133,7 @@
       window.Rosto.analisar(estado.fonte.elemento);
     }
 
+    ajustarSaida();
     compor(ctx, palco.width, palco.height, tempo);
     avisarProcura();
     requestAnimationFrame(laco);
@@ -152,17 +157,37 @@
     aviso.classList.remove('aparece');
   }
 
+  /** lê o tamanho real da fonte e faz a tela de desenho ter a mesma proporção */
+  function ajustarSaida() {
+    const fonte = estado.fonte;
+    if (!fonte) return false;
+    const e = fonte.elemento;
+    const lo = fonte.tipo === 'video' ? e.videoWidth : e.naturalWidth;
+    const ao = fonte.tipo === 'video' ? e.videoHeight : e.naturalHeight;
+    if (!lo || !ao) return false;
+
+    const escala = Math.min(1, LADO_MAIOR / Math.max(lo, ao));
+    const l = Math.round((lo * escala) / 2) * 2;
+    const a = Math.round((ao * escala) / 2) * 2;
+    if (l === saida.l && a === saida.a) return true;
+
+    saida.l = l;
+    saida.a = a;
+    dimensionarPalco();
+    return true;
+  }
+
   function dimensionarPalco() {
-    palco.width = LARGURA;
-    palco.height = ALTURA;
+    palco.width = saida.l;
+    palco.height = saida.a;
     ajustarTamanhoVisual();
   }
 
   function ajustarTamanhoVisual() {
     const visor = palco.parentElement;
-    const escala = Math.min(visor.clientWidth / LARGURA, visor.clientHeight / ALTURA);
-    palco.style.width = `${Math.floor(LARGURA * escala)}px`;
-    palco.style.height = `${Math.floor(ALTURA * escala)}px`;
+    const escala = Math.min(visor.clientWidth / saida.l, visor.clientHeight / saida.a);
+    palco.style.width = `${Math.floor(saida.l * escala)}px`;
+    palco.style.height = `${Math.floor(saida.a * escala)}px`;
   }
   window.addEventListener('resize', ajustarTamanhoVisual);
 
@@ -170,7 +195,8 @@
   async function abrirCamera(facing = 'user') {
     pararCamera();
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: facing, width: { ideal: 1440 }, height: { ideal: 1920 } },
+      // só a resolução; sem pedir proporção, para a câmera não recortar nada
+      video: { facingMode: facing, width: { ideal: 1920 } },
       audio: false,
     });
     estado.stream = stream;
@@ -179,6 +205,7 @@
     video.srcObject = stream;
     await video.play();
     estado.fonte = { tipo: 'video', elemento: video };
+    ajustarSaida();
     window.Rosto?.limpar();
   }
 
@@ -363,9 +390,9 @@
     setTimeout(() => el('flash').classList.remove('dispara'), 450);
 
     const fora = document.createElement('canvas');
-    fora.width = LARGURA;
-    fora.height = ALTURA;
-    compor(fora.getContext('2d'), LARGURA, ALTURA, performance.now());
+    fora.width = saida.l;
+    fora.height = saida.a;
+    compor(fora.getContext('2d'), saida.l, saida.a, performance.now());
 
     estado.dataUrl = fora.toDataURL('image/jpeg', 0.88);
     el('previa').src = estado.dataUrl;
@@ -489,6 +516,7 @@
       estado.espelhar = false;
       window.Rosto?.limpar();
       mostrar('camera');
+      ajustarSaida();
       dimensionarPalco();
       estado.rodando = true;
       requestAnimationFrame(laco);

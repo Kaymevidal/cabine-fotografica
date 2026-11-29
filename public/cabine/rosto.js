@@ -62,7 +62,7 @@
       }
       malha = new window.FaceMesh({ locateFile: (arquivo) => `${PASTA}${arquivo}` });
       malha.setOptions({
-        maxNumFaces: 4,
+        maxNumFaces: 6,        // foto de grupo: todo mundo ganha o enfeite
         refineLandmarks: false,
         minDetectionConfidence: 0.5,
         minTrackingConfidence: 0.5,

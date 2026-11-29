@@ -487,6 +487,15 @@
 
   const EFEITOS = [
     {
+      // o natural é natural de verdade: nenhum filtro, nenhum desenho.
+      // A foto sai como a câmera viu.
+      id: 'natural',
+      nome: 'Natural',
+      icone: '\u{25CB}',
+      filtro: 'none',
+      desenhar() {},
+    },
+    {
       id: 'papainoel',
       nome: 'Papai Noel',
       icone: '\u{1F385}',
