@@ -107,6 +107,99 @@
   }
 
   // a marcação da casa ocupa a base da foto; tudo escrito fica acima dela
+
+  /* =========================================================================
+     Ferramentas de desenho
+
+     O que separa um adesivo de brincadeira de um enfeite que aguenta ser
+     impresso: sombra de contato (a peça encosta no rosto), borda de pelo em
+     vez de curva perfeita, volume em vez de cor chapada, e a peça virando
+     junto com a cabeça. É só isso aqui embaixo.
+     ========================================================================= */
+
+  /** passa uma curva macia por uma lista de pontos */
+  function curvaSuave(ctx, pts, fechar = true) {
+    if (pts.length < 3) return;
+    const meio = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    const inicio = fechar ? meio(pts[pts.length - 1], pts[0]) : pts[0];
+    ctx.beginPath();
+    ctx.moveTo(inicio.x, inicio.y);
+    for (let i = 0; i < pts.length; i += 1) {
+      const atual = pts[i];
+      if (!fechar && i === pts.length - 1) { ctx.lineTo(atual.x, atual.y); break; }
+      const prox = pts[(i + 1) % pts.length];
+      const m = meio(atual, prox);
+      ctx.quadraticCurveTo(atual.x, atual.y, m.x, m.y);
+    }
+    if (fechar) ctx.closePath();
+  }
+
+  /** desenha com sombra; só a sombra, sem mexer no resto do estado */
+  function comSombra(ctx, { cor = 'rgba(12,8,6,0.34)', desfoque, dx = 0, dy = 0 }, desenho) {
+    ctx.save();
+    ctx.shadowColor = cor;
+    ctx.shadowBlur = desfoque;
+    ctx.shadowOffsetX = dx;
+    ctx.shadowOffsetY = dy;
+    desenho();
+    ctx.restore();
+  }
+
+  /** borda de pelo: tufos sobrepostos no lugar de uma curva lisa */
+  function pelo(ctx, pontos, raio, semente, cor = BRANCO, comBase = true) {
+    // tufo por tufo, com tamanho e posição sorteados: alinhado demais vira
+    // colar de pérola, que é o que denuncia desenho feito por fórmula
+    const tufos = pontos.map((p, i) => ({
+      x: p.x + (aleatorio(i * 3.1 + semente) - 0.5) * raio * 0.9,
+      y: p.y + (aleatorio(i * 5.3 + semente + 40) - 0.5) * raio * 0.9,
+      r: raio * (0.78 + aleatorio(i * 1.7 + semente) * 0.5),
+    }));
+
+    ctx.save();
+    if (comBase) {
+      ctx.fillStyle = 'rgba(206,198,188,0.9)';
+      tufos.forEach((t) => {
+        ctx.beginPath();
+        ctx.arc(t.x, t.y + raio * 0.22, t.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+    ctx.fillStyle = cor;
+    tufos.forEach((t) => {
+      ctx.beginPath();
+      ctx.arc(t.x, t.y - raio * 0.05, t.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  /** pontos ao longo de uma elipse, para passar pelo em cima */
+  function aoLongoDaElipse(rx, ry, quantos, fase = 0) {
+    const saida = [];
+    for (let i = 0; i < quantos; i += 1) {
+      const t = fase + (i / quantos) * Math.PI * 2;
+      saida.push({ x: Math.cos(t) * rx, y: Math.sin(t) * ry });
+    }
+    return saida;
+  }
+
+  /* Põe o pincel na cabeça da pessoa.
+
+     Leva a origem até a âncora, gira junto com a inclinação dos olhos e
+     encolhe na horizontal quando a cabeça vira de lado. Sem esse encolher,
+     o gorro fica de frente mesmo com a pessoa de perfil — é o detalhe que
+     mais entrega efeito mal feito. */
+  function naCabeca(ctx, m, ancora, desenho) {
+    ctx.save();
+    ctx.translate(ancora.x, ancora.y);
+    ctx.rotate(m.giro);
+    ctx.scale(m.encolhe ?? 1, 1);
+    // virando, a peça escorrega um pouco para o lado de trás da cabeça
+    ctx.translate(-(m.virada ?? 0) * m.larguraRosto * 0.1, 0);
+    desenho();
+    ctx.restore();
+  }
+
   const ALTURA_MARCA = (l, a) => Math.max(26, Math.min(l, a) / 15);
 
   function assinatura(ctx, l, a, texto, cor = CREME, margem = 0) {
@@ -129,94 +222,222 @@
 
   /** gorro de Papai Noel apoiado na testa, inclinando junto com a cabeça */
   function gorroNatal(ctx, m) {
-    const largura = m.larguraRosto * 1.32;
-    const aba = largura * 0.2;
-    const altura = largura * 1.02;
+    const largura = m.larguraRosto * 1.2;
+    const aba = largura * 0.135;
+    const altura = largura * 0.82;
+    const ladoCaido = (m.virada ?? 0) >= 0 ? 1 : -1;   // cai para o lado de trás
 
-    ctx.save();
-    ctx.translate(m.topo.x, m.topo.y + aba * 0.18);
-    ctx.rotate(m.giro);
+    naCabeca(ctx, m, { x: m.topo.x, y: m.topo.y + aba * 0.4 }, () => {
+      // a sombra do gorro na testa: é ela que faz a peça encostar na pessoa
+      comSombra(ctx, { desfoque: largura * 0.1, dy: largura * 0.035 }, () => {
+        ctx.fillStyle = 'rgba(0,0,0,0.001)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, largura / 2, aba, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
 
-    // o cone, caindo para um lado
-    const pontaX = largura * 0.46;
-    const pontaY = -altura;
-    const g = ctx.createLinearGradient(-largura / 2, -altura, largura / 2, 0);
-    g.addColorStop(0, VERMELHO);
-    g.addColorStop(1, VERMELHO_FUNDO);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(-largura / 2, 0);
-    ctx.quadraticCurveTo(-largura * 0.34, -altura * 0.72, pontaX * 0.72, pontaY * 0.96);
-    ctx.quadraticCurveTo(pontaX * 1.05, pontaY * 0.86, pontaX * 0.9, pontaY * 0.66);
-    ctx.quadraticCurveTo(largura * 0.2, -altura * 0.32, largura / 2, 0);
-    ctx.closePath();
-    ctx.fill();
+      // o cone, tombando para um lado
+      const pontaX = largura * 0.6 * ladoCaido;
+      const corpo = [
+        { x: -largura * 0.5 * ladoCaido, y: 0 },
+        { x: -largura * 0.37 * ladoCaido, y: -altura * 0.44 },
+        { x: -largura * 0.1 * ladoCaido, y: -altura * 0.82 },
+        { x: pontaX * 0.74, y: -altura * 0.98 },
+        { x: pontaX * 0.96, y: -altura * 0.82 },
+        { x: largura * 0.34 * ladoCaido, y: -altura * 0.4 },
+        { x: largura * 0.5 * ladoCaido, y: 0 },
+      ];
 
-    // a aba de pelo
-    ctx.fillStyle = BRANCO;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, largura / 2, aba, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(17,17,17,0.07)';
-    ctx.beginPath();
-    ctx.ellipse(0, aba * 0.34, largura / 2.1, aba * 0.5, 0, 0, Math.PI);
-    ctx.fill();
+      const luz = ctx.createLinearGradient(
+        -largura * 0.5 * ladoCaido, -altura * 0.3,
+        largura * 0.5 * ladoCaido, altura * 0.1
+      );
+      luz.addColorStop(0, '#e2213f');
+      luz.addColorStop(0.46, VERMELHO);
+      luz.addColorStop(1, VERMELHO_FUNDO);
 
-    // o pompom
-    ctx.fillStyle = BRANCO;
-    ctx.beginPath();
-    ctx.arc(pontaX * 0.92, pontaY * 0.7, aba * 1.04, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+      comSombra(ctx, { desfoque: largura * 0.07, dy: largura * 0.02 }, () => {
+        ctx.fillStyle = luz;
+        curvaSuave(ctx, corpo, true);
+        ctx.fill();
+      });
+
+      // a dobra interna do tecido, onde o cone tomba
+      ctx.save();
+      curvaSuave(ctx, corpo, true);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(70,4,16,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(
+        largura * 0.46 * ladoCaido, -altura * 0.46,
+        largura * 0.34, altura * 0.52,
+        0.5 * ladoCaido, 0, Math.PI * 2
+      );
+      ctx.fill();
+      // e o brilho no alto da curva
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.beginPath();
+      ctx.ellipse(
+        -largura * 0.2 * ladoCaido, -altura * 0.44,
+        largura * 0.12, altura * 0.3,
+        0.3 * ladoCaido, 0, Math.PI * 2
+      );
+      ctx.fill();
+      ctx.restore();
+
+      // a aba de pelo
+      const borda = aoLongoDaElipse(largura / 2, aba * 0.72, 34);
+      comSombra(ctx, { desfoque: largura * 0.05, dy: largura * 0.018 }, () => {
+        ctx.fillStyle = BRANCO;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, largura / 2, aba, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      pelo(ctx, borda, aba * 0.62, 11);
+      // fiozinho de sombra no pé da aba, só para ela ter espessura
+      ctx.fillStyle = 'rgba(126,118,110,0.16)';
+      ctx.beginPath();
+      ctx.ellipse(0, aba * 0.86, largura * 0.4, aba * 0.3, 0, 0, Math.PI);
+      ctx.fill();
+
+      // o pompom
+      const pomX = pontaX * 0.95;
+      const pomY = -altura * 0.74;
+      const pomR = aba * 1.25;
+      comSombra(ctx, { desfoque: largura * 0.06, dy: largura * 0.022 }, () => {
+        ctx.fillStyle = BRANCO;
+        ctx.beginPath();
+        ctx.arc(pomX, pomY, pomR, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      const tufos = aoLongoDaElipse(pomR * 0.8, pomR * 0.8, 17).map((p) => ({
+        x: p.x + pomX, y: p.y + pomY,
+      }));
+      pelo(ctx, tufos, pomR * 0.42, 29);
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath();
+      ctx.arc(pomX - pomR * 0.26, pomY - pomR * 0.3, pomR * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    });
   }
 
   /** barba e bigode acompanhando o queixo */
   function barbaNatal(ctx, m) {
-    const largura = m.larguraRosto * 1.12;
-    const comprimento = m.alturaRosto * 0.92;
+    const largura = m.larguraRosto * 1.0;
+    const comprimento = m.alturaRosto * 0.56;
+    const A = m.alturaRosto;
 
-    ctx.save();
-    ctx.translate(m.centro.x, m.centro.y + m.alturaRosto * 0.26);
-    ctx.rotate(m.giro);
+    naCabeca(ctx, m, { x: m.centro.x, y: m.centro.y + A * 0.2 }, () => {
+      /* O contorno sai de uma volta só: a metade de baixo desce do queixo,
+         a de cima sobe até as costeletas e abre na frente da boca. Assim a
+         mesma lista de pontos serve para o recorte e para o pelo. */
+      const passos = 30;
+      const contorno = [];
 
-    ctx.fillStyle = BRANCO;
-    ctx.beginPath();
-    ctx.moveTo(-largura / 2, -m.alturaRosto * 0.1);
-    ctx.quadraticCurveTo(-largura * 0.56, comprimento * 0.42, -largura * 0.26, comprimento * 0.72);
-    ctx.quadraticCurveTo(-largura * 0.14, comprimento * 0.92, 0, comprimento * 0.78);
-    ctx.quadraticCurveTo(largura * 0.14, comprimento * 0.92, largura * 0.26, comprimento * 0.72);
-    ctx.quadraticCurveTo(largura * 0.56, comprimento * 0.42, largura / 2, -m.alturaRosto * 0.1);
-    ctx.quadraticCurveTo(largura * 0.3, comprimento * 0.06, 0, comprimento * 0.02);
-    ctx.quadraticCurveTo(-largura * 0.3, comprimento * 0.06, -largura / 2, -m.alturaRosto * 0.1);
-    ctx.closePath();
-    ctx.fill();
+      for (let i = 0; i <= passos; i += 1) {
+        const ang = Math.PI * (i / passos);
+        contorno.push({
+          x: -Math.cos(ang) * (largura / 2),
+          y: Math.sin(ang) * comprimento * (0.84 + 0.16 * Math.cos(ang * 2)),
+        });
+      }
+      for (let i = passos; i >= 0; i -= 1) {
+        const ang = Math.PI * (i / passos);
+        contorno.push({
+          x: -Math.cos(ang) * (largura / 2),
+          y: A * (0.17 - 0.34 * (Math.cos(ang) ** 2) ** 0.85),
+        });
+      }
 
-    // sombra interna, para não virar um borrão branco
-    ctx.fillStyle = 'rgba(17,17,17,0.06)';
-    ctx.beginPath();
-    ctx.ellipse(0, comprimento * 0.46, largura * 0.3, comprimento * 0.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+      comSombra(ctx, { cor: 'rgba(12,8,6,0.2)', desfoque: A * 0.07, dy: A * 0.022 }, () => {
+        ctx.fillStyle = BRANCO;
+        curvaSuave(ctx, contorno, true);
+        ctx.fill();
+      });
 
-    // bigode, sobre o lábio
+      // volume: sombra funda no vinco do queixo e nas laterais
+      ctx.save();
+      curvaSuave(ctx, contorno, true);
+      ctx.clip();
+
+      const fundo = ctx.createRadialGradient(
+        0, comprimento * 0.1, largura * 0.08,
+        0, comprimento * 0.34, largura * 0.72
+      );
+      fundo.addColorStop(0, 'rgba(150,142,134,0.3)');
+      fundo.addColorStop(0.55, 'rgba(185,178,170,0.14)');
+      fundo.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = fundo;
+      ctx.fillRect(-largura, -A, largura * 2, comprimento * 2);
+
+      // duas sombras largas e macias no lugar de riscos: dá volume sem listrar
+      [[-0.3, 0.42, 0.3], [0.32, 0.5, 0.26]].forEach(([fx, fy, forca], i) => {
+        const mancha = ctx.createRadialGradient(
+          largura * fx, comprimento * fy, 1,
+          largura * fx, comprimento * fy, largura * (0.3 + i * 0.06)
+        );
+        mancha.addColorStop(0, `rgba(152,144,136,${forca * 0.5})`);
+        mancha.addColorStop(1, 'rgba(152,144,136,0)');
+        ctx.fillStyle = mancha;
+        ctx.fillRect(-largura, -A, largura * 2, comprimento * 2);
+      });
+      ctx.restore();
+
+      // a borda de pelo por cima do recorte
+      pelo(ctx, contorno.slice(0, passos + 1), largura * 0.05, 17);
+      pelo(ctx, contorno.slice(passos + 1), largura * 0.042, 71, BRANCO, false);
+    });
+
+    // o bigode, por cima do lábio
     const meioBoca = {
       x: (m.bocaEsq.x + m.bocaDir.x) / 2,
       y: (m.bocaEsq.y + m.bocaDir.y) / 2,
     };
-    const larguraBigode = m.larguraRosto * 0.56;
-    ctx.save();
-    ctx.translate(meioBoca.x, meioBoca.y - m.alturaRosto * 0.07);
-    ctx.rotate(m.giro);
-    ctx.fillStyle = BRANCO;
-    ctx.beginPath();
-    ctx.moveTo(0, -larguraBigode * 0.1);
-    ctx.quadraticCurveTo(-larguraBigode * 0.4, -larguraBigode * 0.34, -larguraBigode * 0.62, larguraBigode * 0.1);
-    ctx.quadraticCurveTo(-larguraBigode * 0.4, larguraBigode * 0.3, 0, larguraBigode * 0.12);
-    ctx.quadraticCurveTo(larguraBigode * 0.4, larguraBigode * 0.3, larguraBigode * 0.62, larguraBigode * 0.1);
-    ctx.quadraticCurveTo(larguraBigode * 0.4, -larguraBigode * 0.34, 0, -larguraBigode * 0.1);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+    const lb = m.larguraRosto * 0.56;
+    const sobBoca = {
+      x: m.nariz.x + (meioBoca.x - m.nariz.x) * 0.5,
+      y: m.nariz.y + (meioBoca.y - m.nariz.y) * 0.72,
+    };
+
+    naCabeca(ctx, m, sobBoca, () => {
+      const asas = [
+        { x: 0, y: -lb * 0.06 },
+        { x: -lb * 0.22, y: -lb * 0.19 },
+        { x: -lb * 0.48, y: -lb * 0.16 },
+        { x: -lb * 0.66, y: lb * 0.05 },
+        { x: -lb * 0.44, y: lb * 0.22 },
+        { x: -lb * 0.16, y: lb * 0.17 },
+        { x: 0, y: lb * 0.09 },
+        { x: lb * 0.16, y: lb * 0.17 },
+        { x: lb * 0.44, y: lb * 0.22 },
+        { x: lb * 0.66, y: lb * 0.05 },
+        { x: lb * 0.48, y: -lb * 0.16 },
+        { x: lb * 0.22, y: -lb * 0.19 },
+      ];
+
+      comSombra(ctx, { cor: 'rgba(12,8,6,0.22)', desfoque: lb * 0.12, dy: lb * 0.04 }, () => {
+        ctx.fillStyle = BRANCO;
+        curvaSuave(ctx, asas, true);
+        ctx.fill();
+      });
+
+      ctx.save();
+      curvaSuave(ctx, asas, true);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(158,150,142,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(0, lb * 0.21, lb * 0.34, lb * 0.08, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      const borda = [];
+      for (let i = 0; i < asas.length; i += 1) {
+        const a1 = asas[i];
+        const a2 = asas[(i + 1) % asas.length];
+        borda.push(a1, { x: (a1.x + a2.x) / 2, y: (a1.y + a2.y) / 2 });
+      }
+      pelo(ctx, borda, lb * 0.046, 43);
+    });
   }
 
   /** chifres de rena saindo do alto da cabeça */
@@ -290,38 +511,76 @@
 
   /** óculos de neve, com vidro espelhado */
   function oculosNeve(ctx, m) {
-    const largura = m.larguraRosto * 1.08;
-    const altura = largura * 0.3;
+    const largura = m.larguraRosto * 1.04;
+    const altura = largura * 0.33;
     const meio = {
       x: (m.olhoEsq.x + m.olhoDir.x) / 2,
       y: (m.olhoEsq.y + m.olhoDir.y) / 2,
     };
-    ctx.save();
-    ctx.translate(meio.x, meio.y);
-    ctx.rotate(m.giro);
 
-    ctx.strokeStyle = TINTA;
-    ctx.lineWidth = altura * 0.3;
-    ctx.beginPath();
-    ctx.moveTo(-largura * 0.62, 0);
-    ctx.lineTo(largura * 0.62, 0);
-    ctx.stroke();
+    naCabeca(ctx, m, meio, () => {
+      const lx = largura * 0.44;
+      const ly = altura * 0.46;
+      const raio = altura * 0.42;
 
-    const g = ctx.createLinearGradient(-largura / 2, -altura, largura / 2, altura);
-    g.addColorStop(0, 'rgba(255,255,255,0.92)');
-    g.addColorStop(0.5, 'rgba(120,190,230,0.85)');
-    g.addColorStop(1, 'rgba(200,16,46,0.75)');
-    ctx.fillStyle = g;
-    ctx.strokeStyle = TINTA;
-    ctx.lineWidth = altura * 0.16;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, largura * 0.56, altura, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+      // a tira, saindo por trás da cabeça
+      ctx.fillStyle = '#17202b';
+      ctx.fillRect(-largura * 0.74, -ly * 0.42, largura * 1.48, ly * 0.84);
+      ctx.fillStyle = 'rgba(255,255,255,0.1)';
+      ctx.fillRect(-largura * 0.74, -ly * 0.08, largura * 1.48, ly * 0.16);
+
+      // o corpo do óculos: retângulo de cantos bem redondos
+      const corpo = new Path2D();
+      corpo.roundRect(-lx, -ly, lx * 2, ly * 2, [raio, raio, raio * 1.5, raio * 1.5]);
+
+      comSombra(ctx, { desfoque: altura * 0.4, dy: altura * 0.12 }, () => {
+        ctx.fillStyle = '#1d2630';
+        ctx.fill(corpo);
+      });
+
+      // a lente, um pouco menor que o corpo
+      const vx = lx * 0.88;
+      const vy = ly * 0.72;
+      const lente = new Path2D();
+      lente.roundRect(-vx, -vy, vx * 2, vy * 2, [raio * 0.9, raio * 0.9, raio * 1.3, raio * 1.3]);
+
+      const vidro = ctx.createLinearGradient(-vx, -vy, vx, vy);
+      vidro.addColorStop(0, '#d8f1ff');
+      vidro.addColorStop(0.42, '#6fb6e0');
+      vidro.addColorStop(0.78, '#3f6fa8');
+      vidro.addColorStop(1, '#8e3450');
+      ctx.fillStyle = vidro;
+      ctx.fill(lente);
+
+      // o reflexo em diagonal, que é o que faz parecer vidro
+      ctx.save();
+      ctx.clip(lente);
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.beginPath();
+      ctx.moveTo(-vx * 0.9, vy);
+      ctx.lineTo(-vx * 0.1, -vy);
+      ctx.lineTo(vx * 0.18, -vy);
+      ctx.lineTo(-vx * 0.62, vy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.beginPath();
+      ctx.moveTo(vx * 0.1, vy);
+      ctx.lineTo(vx * 0.5, -vy);
+      ctx.lineTo(vx * 0.62, -vy);
+      ctx.lineTo(vx * 0.22, vy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // o espelho do vidro contra a armação
+      ctx.strokeStyle = 'rgba(12,16,22,0.5)';
+      ctx.lineWidth = altura * 0.05;
+      ctx.stroke(lente);
+    });
   }
 
-  /* -------------------------------------------------------------------------
+/* -------------------------------------------------------------------------
      Nino, o urso polar — personagem nosso, desenhado do zero.
      Ele encosta do lado da pessoa e passa os braços na frente do grupo.
      ------------------------------------------------------------------------- */

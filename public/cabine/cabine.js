@@ -191,6 +191,13 @@
   }
   window.addEventListener('resize', ajustarTamanhoVisual);
 
+  /* a gaveta de adesivos começa fechada, para a foto ter a tela toda */
+  el('btnAdesivos').addEventListener('click', () => {
+    const gaveta = el('gaveta');
+    const abriu = gaveta.classList.toggle('aberta');
+    el('btnAdesivos').setAttribute('aria-expanded', String(abriu));
+  });
+
   /* ----------------------------------------------------------- câmera */
   async function abrirCamera(facing = 'user') {
     pararCamera();
@@ -232,8 +239,7 @@
       await abrirCamera('user');
       estado.rodando = true;
       requestAnimationFrame(laco);
-      piscarDica();
-    } catch (erro) {
+      } catch (erro) {
       const motivos = {
         NotAllowedError: 'Você não permitiu o acesso à câmera. Dá para usar o aplicativo da câmera do celular.',
         NotFoundError: 'Não encontrei nenhuma câmera neste aparelho.',
@@ -275,19 +281,10 @@
       botao.textContent = adesivo.rotulo;
       botao.addEventListener('click', () => {
         estado.adesivos.push({ ...adesivo, x: 0.5, y: 0.32 + Math.random() * 0.12, escala: 1, giro: 0 });
-        piscarDica();
-      });
+          });
       trilha.appendChild(botao);
     });
     el('btnLimparAdesivos').addEventListener('click', () => { estado.adesivos = []; });
-  }
-
-  let timerDica = null;
-  function piscarDica() {
-    const dica = el('dicaAdesivo');
-    dica.classList.add('aparece');
-    clearTimeout(timerDica);
-    timerDica = setTimeout(() => dica.classList.remove('aparece'), 4200);
   }
 
   /* ------------------------------------------- arrastar e girar adesivos */
@@ -520,8 +517,7 @@
       dimensionarPalco();
       estado.rodando = true;
       requestAnimationFrame(laco);
-      piscarDica();
-      el('btnVirar').style.display = 'none';
+        el('btnVirar').style.display = 'none';
     };
     imagem.src = URL.createObjectURL(arquivo);
   });

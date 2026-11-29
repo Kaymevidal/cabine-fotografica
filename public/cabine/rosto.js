@@ -22,8 +22,14 @@
 
   let malha = null;
 
-  /** suaviza o tremor entre quadros: média com o quadro anterior */
+  /* Suavização.
+
+     Média simples deixa o enfeite tremendo quando a pessoa está parada e
+     atrasado quando ela se mexe. Então o peso é variável: quanto mais rápido
+     o ponto anda, mais ele segue a medida nova. Parado, quase não treme;
+     virando a cabeça, acompanha sem arrastar. */
   let anteriores = [];
+
   function suavizar(novos) {
     if (!anteriores.length || anteriores.length !== novos.length) {
       anteriores = novos;
@@ -32,10 +38,20 @@
     const saida = novos.map((rosto, r) => {
       const velho = anteriores[r];
       if (!velho || velho.length !== rosto.length) return rosto;
+
+      // o quanto o rosto inteiro andou neste quadro
+      let andou = 0;
+      for (let i = 0; i < rosto.length; i += 23) {
+        andou += Math.abs(rosto[i].x - velho[i].x) + Math.abs(rosto[i].y - velho[i].y);
+      }
+      andou /= Math.ceil(rosto.length / 23);
+
+      const peso = Math.min(0.92, Math.max(0.22, 0.22 + andou * 90));
+
       return rosto.map((p, i) => ({
-        x: velho[i].x + (p.x - velho[i].x) * 0.5,
-        y: velho[i].y + (p.y - velho[i].y) * 0.5,
-        z: p.z,
+        x: velho[i].x + (p.x - velho[i].x) * peso,
+        y: velho[i].y + (p.y - velho[i].y) * peso,
+        z: velho[i].z + (p.z - velho[i].z) * peso,
       }));
     });
     anteriores = saida;
@@ -143,12 +159,43 @@
     const alturaRosto = Math.hypot(queixo.x - topo.x, queixo.y - topo.y);
     const giro = Math.atan2(olhoDir.y - olhoEsq.y, olhoDir.x - olhoEsq.x);
 
+    const centro = {
+      x: (temporaEsq.x + temporaDir.x) / 2,
+      y: (temporaEsq.y + temporaDir.y) / 2,
+    };
+
+    /* Para onde a cabeça está virada.
+
+       Sem isto o gorro fica colado de frente mesmo com a pessoa de perfil,
+       que é o que denuncia efeito barato. O nariz, medido na linha dos
+       olhos, diz o lado: no meio das têmporas = de frente; encostado numa
+       delas = de lado. */
+    const ux = Math.cos(giro);
+    const uy = Math.sin(giro);
+    const vx = -uy;              // o mesmo eixo, girado para baixo no rosto
+    const vy = ux;
+
+    const meia = Math.max(1, larguraRosto / 2);
+    const lado = (nariz.x - centro.x) * ux + (nariz.y - centro.y) * uy;
+    const virada = Math.max(-1, Math.min(1, lado / meia));
+
+    // de quanto o rosto encolhe de largura ao virar: puro Pitágoras
+    const encolhe = Math.max(0.34, Math.sqrt(Math.max(0, 1 - virada * virada)));
+
+    // cabeça levantada ou baixada, pela altura do nariz entre olhos e queixo
+    const desce = (nariz.y - centro.y) * vy + (nariz.x - centro.x) * vx;
+    const inclina = Math.max(-1, Math.min(1,
+      ((desce / Math.max(1, alturaRosto)) - 0.19) * 5));
+
     return {
       topo, queixo, nariz, olhoEsq, olhoDir, temporaEsq, temporaDir, bocaEsq, bocaDir,
-      centro: { x: (temporaEsq.x + temporaDir.x) / 2, y: (temporaEsq.y + temporaDir.y) / 2 },
+      centro,
       larguraRosto,
       alturaRosto,
       giro,
+      virada,      // -1 virado para um lado, 0 de frente, 1 para o outro
+      encolhe,     // 1 de frente, menor de lado
+      inclina,     // -1 olhando para cima, 0 reto, 1 olhando para baixo
     };
   }
 
