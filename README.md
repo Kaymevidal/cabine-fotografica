@@ -155,7 +155,7 @@ src/qr.js                 QR Code em SVG
 scripts/certificado.js    certificado autoassinado para a rede local
 public/totem/             tela do telão
 public/cabine/            tela do celular (efeitos.js tem os efeitos)
-public/painel/            moderação
+public/painel/            painel da casa
 fotos/                    as fotos da noite (fora do Git)
 ```
 
@@ -163,13 +163,42 @@ fotos/                    as fotos da noite (fora do Git)
 
 | Método | Rota | O que faz |
 | --- | --- | --- |
-| `GET` | `/api/config` | nome do evento, QR em SVG e ritmo do slide |
-| `GET` | `/api/fotos` | lista das fotos do slide |
-| `POST` | `/api/fotos` | recebe `{ imagem: dataURL, efeito }` e avisa o totem |
-| `GET` | `/api/painel/fotos` | lista completa (header `x-senha`) |
-| `DELETE` | `/api/painel/fotos/:id` | tira a foto do telão (header `x-senha`) |
+| `GET` | `/api/config` | nome do evento, QR em SVG e os ajustes do slide |
+| `GET` | `/api/fotos` | o acervo inteiro, na ordem escolhida no painel |
+| `POST` | `/api/fotos` | recebe `{ imagem, efeito, consentiu, versaoTermo }` e avisa o totem |
 
-Eventos de socket: `foto:nova` e `foto:removida`.
+As rotas abaixo pedem a senha no header `x-senha` (ou `?senha=` nos downloads,
+porque o navegador não manda header quando baixa arquivo).
+
+| Método | Rota | O que faz |
+| --- | --- | --- |
+| `GET` | `/api/painel/fotos` | acervo completo, com a marca de quem está fora do telão |
+| `POST` | `/api/painel/fotos/lote` | `{ ids, acao }` — `ocultar` ou `devolver` |
+| `GET` | `/api/painel/zip` | baixa tudo, ou só `?ids=a,b,c` |
+| `GET` | `/api/painel/consentimentos.csv` | planilha das autorizações de imagem |
+| `GET`/`PUT` | `/api/painel/ajustes` | transição, tempo, ordem, tempo do código, selo |
+| `POST` | `/api/painel/telao` | `pausar`, `seguir`, `pular`, `fixar`, `mostrarCodigo`, `fecharCodigo`, `recarregar` |
+| `GET` | `/api/painel/resumo` | total, por dia, por efeito, horário de pico |
+
+Eventos de socket: `foto:nova`, `foto:removida`, `fotos:devolvidas`,
+`ajustes:mudou` e `telao:comando`.
+
+## Painel da casa
+
+Fica em `/painel`, protegido pela senha do `.env` (`SENHA_PAINEL`). Foi desenhado
+para ser usado no celular, de pé, no meio do salão. Cinco abas:
+
+- **Fotos** — o acervo todo. Toque nas fotos para escolher, e então baixe as
+  escolhidas num zip, fixe uma no telão, tire do telão ou devolva. Tirar do telão
+  nunca apaga o arquivo: só esconde a foto do slide.
+- **Telão ao vivo** — pausar, seguir, pular, mostrar ou fechar o código e mandar o
+  telão recarregar, sem tocar no computador do totem.
+- **Slide** — transição (dissolve, corte seco, deslizar, empurrar, zoom lento),
+  segundos por foto, ordem, quanto tempo o código fica na tela e o selo da foto
+  recém-chegada. Muda no telão no mesmo instante.
+- **Resumo** — total, quantas estão no telão, horário de pico, fotos por dia e
+  efeitos mais usados.
+- **Acervo** — baixa todas as fotos num zip e a planilha de autorizações.
 
 ## Checklist do dia do evento
 
@@ -177,7 +206,8 @@ Eventos de socket: `foto:nova` e `foto:removida`.
 2. Ler o QR com dois celulares diferentes, um Android e um iPhone.
 3. Abrir o `/painel` no celular de quem estiver na porta.
 4. Deixar a pasta `fotos/` numa partição com espaço — cada foto tem cerca de 300 KB.
-5. No fim da noite, copiar a pasta `fotos/` antes de limpar.
+5. No fim da noite, baixar o zip pelo painel — as fotos ficam no banco para sempre,
+   mas uma cópia fora do totem não custa nada.
 
 ## Aviso aos convidados
 

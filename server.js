@@ -5,6 +5,7 @@ const path = require('path');
 const http = require('http');
 const https = require('https');
 const express = require('express');
+const archiver = require('archiver');
 const { Server } = require('socket.io');
 
 const config = require('./src/config');
@@ -56,10 +57,10 @@ app.get('/api/config', async (_req, res) => {
   res.json({
     nomeEvento: config.NOME_EVENTO,
     instagram: config.INSTAGRAM,
-    segundosPorFoto: config.SEGUNDOS_POR_FOTO,
     versaoTermo: config.VERSAO_TERMO,
     urlCabine: qr.destino,
     qrSvg: qr.svg,
+    ajustes: storage.ajustes(),
   });
 });
 
@@ -100,6 +101,91 @@ app.delete('/api/painel/fotos/:id', exigirSenha, (req, res) => {
   if (!ocultou) return res.status(404).json({ ok: false, erro: 'Foto nao encontrada.' });
   io.emit('foto:removida', { id: req.params.id });
   console.log(`[painel] foto ${req.params.id} saiu do telao (arquivo mantido)`);
+  res.json({ ok: true });
+});
+
+
+// ------------------------------------------------------- ajustes do slide
+app.get('/api/painel/ajustes', exigirSenha, (_req, res) => {
+  res.json({ ok: true, ajustes: storage.ajustes() });
+});
+
+app.put('/api/painel/ajustes', exigirSenha, (req, res) => {
+  const ajustes = storage.guardarAjustes(req.body || {});
+  io.emit('ajustes:mudou', ajustes);          // o telão obedece na hora
+  console.log('[painel] ajustes:', JSON.stringify(ajustes));
+  res.json({ ok: true, ajustes });
+});
+
+// ------------------------------------------------- esconder/devolver em lote
+app.post('/api/painel/fotos/lote', exigirSenha, (req, res) => {
+  const { ids, acao } = req.body || {};
+  if (!Array.isArray(ids) || !ids.length) {
+    return res.status(400).json({ ok: false, erro: 'Nenhuma foto escolhida.' });
+  }
+  const mexidas = [];
+  for (const id of ids) {
+    const mudou = acao === 'devolver' ? storage.reexibir(id) : storage.ocultar(id);
+    if (mudou) mexidas.push(id);
+  }
+  if (acao === 'devolver') io.emit('fotos:devolvidas', { ids: mexidas });
+  else mexidas.forEach((id) => io.emit('foto:removida', { id }));
+  console.log(`[painel] ${acao === 'devolver' ? 'devolveu' : 'tirou'} ${mexidas.length} foto(s)`);
+  res.json({ ok: true, mexidas: mexidas.length });
+});
+
+// -------------------------------------------------- baixar as escolhidas
+app.get('/api/painel/zip', exigirSenha, (req, res) => {
+  const ids = String(req.query.ids || '').split(',').filter(Boolean);
+  const arquivos = (ids.length
+    ? ids.map(storage.caminhoDe)
+    : storage.listarTudo().map((f) => storage.caminhoDe(f.id))
+  ).filter(Boolean);
+
+  if (!arquivos.length) return res.status(404).send('Nenhuma foto para baixar.');
+
+  const nome = `fotos-jess-burger-${new Date().toISOString().slice(0, 10)}.zip`;
+  res.attachment(nome);
+  const zip = archiver('zip', { zlib: { level: 6 } });
+  zip.on('error', (erro) => {
+    console.error('[painel] zip falhou:', erro.message);
+    res.destroy();
+  });
+  zip.pipe(res);
+  arquivos.forEach((a) => zip.file(a.caminho, { name: a.nome }));
+  zip.finalize();
+  console.log(`[painel] zip com ${arquivos.length} foto(s)`);
+});
+
+// ------------------------------------------- registro dos consentimentos
+app.get('/api/painel/consentimentos.csv', exigirSenha, (_req, res) => {
+  const linhas = storage.consentimentos();
+  const cabecalho = 'id,arquivo,tirada_em,autorizou,autorizada_em,versao_do_termo,no_telao';
+  const corpo = linhas.map((l) => [
+    l.id, l.arquivo, l.criada_em, l.consentiu ? 'sim' : 'nao',
+    l.consentida_em || '', l.versao_termo || '', l.oculta ? 'nao' : 'sim',
+  ].join(','));
+  res.attachment(`consentimentos-${new Date().toISOString().slice(0, 10)}.csv`);
+  res.type('text/csv').send([cabecalho, ...corpo].join('\n'));
+});
+
+// ------------------------------------------------- resumo de uso da casa
+app.get('/api/painel/resumo', exigirSenha, (_req, res) => {
+  res.json({ ok: true, resumo: storage.resumo() });
+});
+
+// ------------------------------------------------- controle do telão ao vivo
+const ACOES = ['pausar', 'seguir', 'pular', 'mostrarCodigo', 'fecharCodigo', 'recarregar'];
+app.post('/api/painel/telao', exigirSenha, (req, res) => {
+  const { acao, id } = req.body || {};
+  if (acao === 'fixar') {
+    io.emit('telao:comando', { acao: 'fixar', id });
+  } else if (ACOES.includes(acao)) {
+    io.emit('telao:comando', { acao });
+  } else {
+    return res.status(400).json({ ok: false, erro: 'Ação desconhecida.' });
+  }
+  console.log(`[painel] telão: ${acao}${id ? ' ' + id : ''}`);
   res.json({ ok: true });
 });
 

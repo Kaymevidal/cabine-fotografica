@@ -31,9 +31,19 @@
   let camada = 'A';
   let timerSlide = null;
   let furaFila = null;
-  let segundosPorFoto = 6;
   let quantidade = 0;
   const vistas = new Set();
+
+  // o que o painel manda: transição, ritmo, ordem e o controle ao vivo
+  let ajustes = {
+    transicao: 'fade',
+    segundosPorFoto: 6,
+    ordem: 'recentes',
+    segundosCortina: 25,
+    mostrarRecem: true,
+  };
+  let pausado = false;
+  let fixada = null;
 
   // --------------------------------------------------------------- contador
   // o contador saiu do telão; a conta continua só para a lógica interna
@@ -42,34 +52,67 @@
   }
 
   // ----------------------------------------------------------------- slide
+  const TRANSICOES = ['fade', 'corte', 'deslizar', 'empurrar', 'zoom'];
+
   function pendurar(foto, recemChegada) {
     const entra = camada === 'A' ? el.retratoB : el.retratoA;
     const sai = camada === 'A' ? el.retratoA : el.retratoB;
+    const modo = TRANSICOES.includes(ajustes.transicao) ? ajustes.transicao : 'fade';
 
     const img = new Image();
     img.onload = () => {
       entra.style.backgroundImage = `url("${foto.url}")`;
-      entra.classList.remove('no-ar');
-      void entra.offsetWidth;                 // reinicia a deriva
+
+      // zera as classes das duas camadas antes de montar a transição nova
+      [entra, sai].forEach((camadaEl) => {
+        camadaEl.className = 'retrato';
+      });
+      entra.classList.add(`t-${modo}`);
+      sai.classList.add(`t-${modo}`);
+      void entra.offsetWidth;
+
       entra.classList.add('no-ar');
-      sai.classList.remove('no-ar');
+      if (modo === 'empurrar' && sai.style.backgroundImage) sai.classList.add('saindo');
+
       camada = camada === 'A' ? 'B' : 'A';
 
-      el.recem.classList.toggle('no-ar', Boolean(recemChegada));
+      el.recem.classList.toggle('no-ar', Boolean(recemChegada) && ajustes.mostrarRecem !== false);
       el.vazia.classList.add('fora');
     };
-    img.onerror = () => avancar();            // foto removida: segue a fila
+    img.onerror = () => avancar();            // foto some: segue a fila
     img.src = foto.url;
+  }
+
+  /** ordena a fila do jeito que o painel pediu */
+  function ordenar() {
+    if (ajustes.ordem === 'antigas') {
+      fotos.sort((a, b) => String(a.criadaEm).localeCompare(String(b.criadaEm)));
+    } else if (ajustes.ordem === 'aleatoria') {
+      for (let i = fotos.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [fotos[i], fotos[j]] = [fotos[j], fotos[i]];
+      }
+    } else {
+      fotos.sort((a, b) => String(b.criadaEm).localeCompare(String(a.criadaEm)));
+    }
   }
 
   function avancar() {
     clearTimeout(timerSlide);
 
+    if (pausado) return;
+
+    if (fixada) {
+      const presa = fotos.find((f) => f.id === fixada);
+      if (presa) return pendurar(presa, false);
+      fixada = null;
+    }
+
     if (furaFila) {
       const foto = furaFila;
       furaFila = null;
       pendurar(foto, true);
-      timerSlide = setTimeout(avancar, (segundosPorFoto + 4) * 1000);
+      timerSlide = setTimeout(avancar, (ajustes.segundosPorFoto + 4) * 1000);
       return;
     }
 
@@ -85,7 +128,7 @@
     if (posicao >= fotos.length) posicao = 0;
     pendurar(fotos[posicao], false);
     posicao += 1;
-    timerSlide = setTimeout(avancar, segundosPorFoto * 1000);
+    timerSlide = setTimeout(avancar, ajustes.segundosPorFoto * 1000);
   }
 
   // --------------------------------------------------------------- cortina
@@ -100,11 +143,12 @@
     barra.style.transition = 'none';
     barra.style.transform = 'scaleX(1)';
     void barra.offsetWidth;
-    barra.style.transition = `transform ${SEGUNDOS_CORTINA}s linear`;
+    const segundos = ajustes.segundosCortina || 25;
+    barra.style.transition = `transform ${segundos}s linear`;
     barra.style.transform = 'scaleX(0)';
 
     clearTimeout(timerCortina);
-    timerCortina = setTimeout(fecharCortina, SEGUNDOS_CORTINA * 1000);
+    timerCortina = setTimeout(fecharCortina, segundos * 1000);
   }
 
   function fecharCortina() {
@@ -139,7 +183,7 @@
   async function carregarConfig() {
     try {
       const dados = await (await fetch('/api/config')).json();
-      segundosPorFoto = dados.segundosPorFoto || 6;
+      if (dados.ajustes) ajustes = { ...ajustes, ...dados.ajustes };
       el.qr.innerHTML = dados.qrSvg;
       el.endereco.textContent = dados.urlCabine.replace(/^https?:\/\//, '');
       document.title = dados.nomeEvento;
@@ -153,6 +197,7 @@
       const dados = await (await fetch('/api/fotos', { cache: 'no-store' })).json();
       fotos = dados.fotos || [];
       fotos.forEach((f) => vistas.add(f.id));
+      ordenar();
       atualizarConta(dados.total || 0);
       el.aviso.classList.remove('no-ar');
       return true;
@@ -171,7 +216,51 @@
     socket.on('foto:removida', ({ id }) => {
       fotos = fotos.filter((f) => f.id !== id);
       if (furaFila && furaFila.id === id) furaFila = null;
+      if (fixada === id) fixada = null;
       atualizarConta(quantidade - 1);
+    });
+
+    socket.on('fotos:devolvidas', async () => {
+      await carregarFotos();
+      avancar();
+    });
+
+    socket.on('ajustes:mudou', (novos) => {
+      const ordemAntiga = ajustes.ordem;
+      ajustes = { ...ajustes, ...novos };
+      if (ajustes.ordem !== ordemAntiga) { ordenar(); posicao = 0; }
+      avancar();
+    });
+
+    socket.on('telao:comando', ({ acao, id }) => {
+      if (acao === 'pausar') {
+        pausado = true;
+        clearTimeout(timerSlide);
+        document.getElementById('moldura').classList.add('pausado');
+      } else if (acao === 'seguir') {
+        pausado = false;
+        fixada = null;
+        document.getElementById('moldura').classList.remove('pausado');
+        avancar();
+      } else if (acao === 'pular') {
+        pausado = false;
+        fixada = null;
+        document.getElementById('moldura').classList.remove('pausado');
+        avancar();
+      } else if (acao === 'fixar') {
+        fixada = id;
+        pausado = false;
+        document.getElementById('moldura').classList.remove('pausado');
+        clearTimeout(timerSlide);
+        const presa = fotos.find((f) => f.id === id);
+        if (presa) pendurar(presa, false);
+      } else if (acao === 'mostrarCodigo') {
+        abrirCortina();
+      } else if (acao === 'fecharCodigo') {
+        fecharCortina();
+      } else if (acao === 'recarregar') {
+        location.reload();
+      }
     });
   }
 

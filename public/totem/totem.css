@@ -93,16 +93,65 @@ body::after  { bottom: 0; }
   background-size: cover;
   background-repeat: no-repeat;
   opacity: 0;
-  transition: opacity 900ms cubic-bezier(.4, 0, .2, 1);
 }
-.retrato.no-ar {
+
+/* as transições que o painel escolhe ------------------------------------- */
+
+/* dissolve: uma foto some enquanto a outra aparece */
+.retrato.t-fade { transition: opacity 900ms cubic-bezier(.4, 0, .2, 1); }
+.retrato.t-fade.no-ar { opacity: 1; }
+
+/* corte seco: troca sem transição nenhuma */
+.retrato.t-corte { transition: none; }
+.retrato.t-corte.no-ar { opacity: 1; }
+
+/* zoom lento: dissolve com a foto andando devagar, como cinema */
+.retrato.t-zoom { transition: opacity 1100ms cubic-bezier(.4, 0, .2, 1); }
+.retrato.t-zoom.no-ar { opacity: 1; animation: deriva 15s linear forwards; }
+
+/* deslizar: a nova entra por cima, vindo da direita */
+.retrato.t-deslizar.no-ar {
   opacity: 1;
-  animation: deriva 15s linear forwards;
+  z-index: 1;
+  animation: entraDeslizando 720ms cubic-bezier(.2, .85, .2, 1);
+}
+
+/* empurrar: a nova entra empurrando a antiga para fora */
+.retrato.t-empurrar.no-ar {
+  opacity: 1;
+  z-index: 1;
+  animation: entraDeslizando 720ms cubic-bezier(.2, .85, .2, 1);
+}
+.retrato.saindo {
+  opacity: 1;
+  animation: saiEmpurrada 720ms cubic-bezier(.2, .85, .2, 1) forwards;
 }
 
 @keyframes deriva {
   from { transform: scale(1.005) translate3d(0, 0, 0); }
   to   { transform: scale(1.07) translate3d(-1.1%, -1.4%, 0); }
+}
+@keyframes entraDeslizando {
+  from { transform: translate3d(100%, 0, 0); }
+  to   { transform: translate3d(0, 0, 0); }
+}
+@keyframes saiEmpurrada {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-100%, 0, 0); }
+}
+
+/* o telão parado pelo painel */
+.moldura.pausado::after {
+  content: "pausado";
+  position: absolute;
+  top: 0; right: 0;
+  z-index: 3;
+  padding: 7px 14px;
+  background: var(--tinta);
+  color: var(--branco);
+  font-size: clamp(11px, 1.3vmin, 15px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 /* chip da foto que acabou de chegar */

@@ -3,103 +3,183 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#ffffff" />
   <link rel="icon" href="/assets/favicon.png" type="image/png" />
   <title>Painel — Natal no Jess Burger</title>
-  <style>
-    :root { --fundo:#070d16; --vermelho:#d7263d; --creme:#f7f3ea; --dourado:#e8c66a; }
-    * { box-sizing:border-box; margin:0; padding:0; }
-    body {
-      min-height:100vh; background:linear-gradient(170deg,#070d16,#101c2e);
-      color:var(--creme); font-family:"Segoe UI",Inter,system-ui,sans-serif; padding:22px;
-    }
-    header { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
-    h1 { font-size:24px; font-weight:800; }
-    .sub { color:rgba(247,243,234,.55); font-size:14px; }
-    .entrar { display:flex; gap:10px; max-width:420px; margin-bottom:16px; }
-    input, button {
-      font-family:inherit; font-size:15px; border-radius:12px; border:1px solid rgba(255,255,255,.18);
-      padding:12px 14px; background:rgba(255,255,255,.06); color:var(--creme);
-    }
-    input { flex:1; }
-    button { cursor:pointer; font-weight:700; }
-    .primario { background:linear-gradient(180deg,var(--vermelho),#8f1d2b); border:none; color:#fff; }
-    .aviso { font-size:14px; color:#ff9aa6; min-height:1.2em; margin-bottom:12px; }
-    .grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:14px; }
-    figure { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); border-radius:14px; overflow:hidden; }
-    figure img { width:100%; aspect-ratio:3/4; object-fit:cover; display:block; }
-    figcaption { padding:9px 10px; font-size:11.5px; color:rgba(247,243,234,.55); display:flex; justify-content:space-between; align-items:center; gap:6px; }
-    .apagar { background:rgba(215,38,61,.2); border:1px solid rgba(215,38,61,.5); color:#ff9aa6; padding:6px 9px; font-size:11.5px; border-radius:9px; }
-    .vazio { color:rgba(247,243,234,.45); padding:28px 0; }
-  </style>
+  <link rel="stylesheet" href="painel.css" />
 </head>
 <body>
-  <header>
-    <h1>Painel do Natal no Jess Burger</h1>
-    <span class="sub" id="resumo"></span>
-  </header>
+  <div class="testeira"></div>
 
-  <div class="entrar" id="entrar">
-    <input type="password" id="senha" placeholder="Senha do painel" autocomplete="current-password" />
-    <button class="primario" id="btnEntrar">Entrar</button>
-  </div>
-  <p class="aviso" id="aviso"></p>
+  <!-- ============================== entrada ============================== -->
+  <section id="entrada">
+    <div class="entrada">
+      <h2>Painel da casa</h2>
+      <p>Para ver as fotos, mexer no telão e baixar o acervo.</p>
+      <input type="password" id="senha" placeholder="Senha do painel" autocomplete="current-password" />
+      <button class="botao largo" id="btnEntrar">Entrar</button>
+      <p class="recado erro" id="recadoEntrada"></p>
+    </div>
+  </section>
 
-  <div class="grade" id="grade"></div>
+  <!-- =============================== painel =============================== -->
+  <main id="painel" class="escondido">
+    <header class="topo">
+      <div>
+        <h1>Painel da casa</h1>
+        <p class="sub" id="subTopo">Natal no Jess Burger</p>
+      </div>
+      <button class="botao claro" id="btnSair">Sair</button>
+    </header>
+
+    <div class="caixa">
+      <nav class="abas">
+        <button class="aba ativa" data-aba="fotos">Fotos</button>
+        <button class="aba" data-aba="telao">Telão ao vivo</button>
+        <button class="aba" data-aba="slide">Slide</button>
+        <button class="aba" data-aba="resumo">Resumo</button>
+        <button class="aba" data-aba="acervo">Acervo</button>
+      </nav>
+
+      <!-- ------------------------------ fotos ------------------------------ -->
+      <section class="painel-aba ativa" data-aba="fotos">
+        <div class="filtros">
+          <button class="opcao escolhida" data-filtro="telao">No telão</button>
+          <button class="opcao" data-filtro="ocultas">Fora do telão</button>
+          <button class="opcao" data-filtro="todas">Todas</button>
+        </div>
+
+        <div class="barra-fotos">
+          <span class="conta" id="contaSelecao">Toque nas fotos para escolher</span>
+          <button class="botao claro miudo" id="btnTudo">Marcar tudo</button>
+        </div>
+
+        <div class="linha-botoes acoes escondido" id="acoesFotos">
+          <button class="botao miudo" id="btnBaixarSel">Baixar</button>
+          <button class="botao claro miudo" id="btnFixar">Fixar no telão</button>
+          <button class="botao claro miudo" id="btnDevolver">Devolver</button>
+          <button class="botao perigo miudo" id="btnTirar">Tirar do telão</button>
+        </div>
+
+        <p class="recado" id="recadoFotos"></p>
+        <div class="grade" id="grade"></div>
+        <p class="vazio escondido" id="semFotos">Nenhuma foto por aqui ainda.</p>
+      </section>
+
+      <!-- ------------------------------ telão ------------------------------ -->
+      <section class="painel-aba" data-aba="telao">
+        <div class="bloco">
+          <h2>Controle do telão</h2>
+          <p class="dica">
+            Funciona na hora, sem mexer no computador do totem. Serve para
+            segurar a foto de um aniversário, chamar gente nova ou destravar
+            a tela se ela travar.
+          </p>
+          <div class="linha-botoes">
+            <button class="botao" id="btnPausar">Pausar o slide</button>
+            <button class="botao claro" id="btnSeguir">Voltar a rodar</button>
+            <button class="botao claro" id="btnPular">Pular para a próxima</button>
+          </div>
+          <div class="linha-botoes" style="margin-top:9px">
+            <button class="botao claro" id="btnMostrarQR">Mostrar o código agora</button>
+            <button class="botao claro" id="btnFecharQR">Fechar o código</button>
+            <button class="botao claro" id="btnRecarregar">Recarregar o telão</button>
+          </div>
+          <p class="recado ok" id="recadoTelao"></p>
+        </div>
+      </section>
+
+      <!-- ------------------------------ slide ------------------------------ -->
+      <section class="painel-aba" data-aba="slide">
+        <div class="bloco">
+          <h2>Como as fotos trocam</h2>
+          <p class="dica">Muda no telão no mesmo instante em que você escolhe.</p>
+
+          <div class="campo">
+            <label>Transição</label>
+            <div class="opcoes" id="opcoesTransicao">
+              <button class="opcao" data-valor="fade">Dissolve</button>
+              <button class="opcao" data-valor="corte">Corte seco</button>
+              <button class="opcao" data-valor="deslizar">Deslizar</button>
+              <button class="opcao" data-valor="empurrar">Empurrar</button>
+              <button class="opcao" data-valor="zoom">Zoom lento</button>
+            </div>
+          </div>
+
+          <div class="campo">
+            <label>Cada foto fica <span class="valor" id="valorSegundos">6</span> segundos</label>
+            <input type="range" id="segundosPorFoto" min="3" max="20" step="1" />
+          </div>
+
+          <div class="campo">
+            <label>Ordem</label>
+            <div class="opcoes" id="opcoesOrdem">
+              <button class="opcao" data-valor="recentes">Mais novas primeiro</button>
+              <button class="opcao" data-valor="antigas">Mais antigas primeiro</button>
+              <button class="opcao" data-valor="aleatoria">Embaralhada</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bloco">
+          <h2>Código na tela</h2>
+          <div class="campo">
+            <label>O código fica <span class="valor" id="valorCortina">25</span> segundos antes de voltar o slide</label>
+            <input type="range" id="segundosCortina" min="10" max="60" step="5" />
+          </div>
+          <div class="campo">
+            <label class="interruptor">
+              <input type="checkbox" id="mostrarRecem" />
+              <span>Marcar a foto que acabou de chegar com o selo vermelho</span>
+            </label>
+          </div>
+          <p class="recado ok" id="recadoSlide"></p>
+        </div>
+      </section>
+
+      <!-- ------------------------------ resumo ----------------------------- -->
+      <section class="painel-aba" data-aba="resumo">
+        <div class="bloco">
+          <h2>Como está indo</h2>
+          <div class="numeros" id="numeros"></div>
+          <h2 style="margin-top:18px">Fotos por dia</h2>
+          <div class="barras" id="barrasDia"></div>
+          <h2 style="margin-top:18px">Efeitos mais usados</h2>
+          <div class="barras" id="barrasEfeito"></div>
+        </div>
+      </section>
+
+      <!-- ------------------------------ acervo ----------------------------- -->
+      <section class="painel-aba" data-aba="acervo">
+        <div class="bloco">
+          <h2>Baixar</h2>
+          <p class="dica">
+            As fotos ficam guardadas no computador do totem e não se apagam
+            sozinhas. Vale baixar uma cópia no fim de cada noite.
+          </p>
+          <div class="linha-botoes">
+            <button class="botao" id="btnBaixarTudo">Baixar todas as fotos</button>
+            <button class="botao claro" id="btnConsentimentos">Baixar o registro de autorizações</button>
+          </div>
+        </div>
+
+        <div class="bloco">
+          <h2>Autorização de imagem</h2>
+          <p class="dica">
+            Cada foto só entra depois da pessoa aceitar o termo, e o aceite fica
+            gravado com data e versão. O arquivo de autorizações é a planilha que
+            comprova isso, caso alguém questione uma publicação.
+          </p>
+          <p class="dica">
+            Para tirar uma foto do telão a pedido de alguém, use a aba Fotos:
+            a imagem sai da tela mas o registro continua guardado.
+          </p>
+        </div>
+      </section>
+    </div>
+  </main>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script>
-    const el = (id) => document.getElementById(id);
-    let senha = sessionStorage.getItem('senhaPainel') || '';
-
-    async function carregar() {
-      const resposta = await fetch('/api/painel/fotos', { headers: { 'x-senha': senha } });
-      if (resposta.status === 401) {
-        el('aviso').textContent = 'Senha incorreta.';
-        sessionStorage.removeItem('senhaPainel');
-        el('entrar').style.display = 'flex';
-        return;
-      }
-      const dados = await resposta.json();
-      sessionStorage.setItem('senhaPainel', senha);
-      el('entrar').style.display = 'none';
-      el('aviso').textContent = '';
-      el('resumo').textContent = `${dados.total} no telão de ${dados.fotos.length} guardadas`;
-      pintar(dados.fotos);
-    }
-
-    function pintar(fotos) {
-      const grade = el('grade');
-      grade.innerHTML = '';
-      if (!fotos.length) {
-        grade.innerHTML = '<p class="vazio">Nenhuma foto ainda.</p>';
-        return;
-      }
-      fotos.forEach((foto) => {
-        const figura = document.createElement('figure');
-        const hora = new Date(foto.criadaEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-        figura.innerHTML = `
-          <img src="${foto.url}" alt="" loading="lazy" />
-          <figcaption><span>${hora} &middot; ${foto.efeito}</span></figcaption>`;
-        const botao = document.createElement('button');
-        botao.className = 'apagar';
-        botao.textContent = 'tirar do telão';
-        botao.onclick = async () => {
-          if (!confirm('Tirar esta foto do telão? O arquivo continua guardado.')) return;
-          await fetch(`/api/painel/fotos/${foto.id}`, { method: 'DELETE', headers: { 'x-senha': senha } });
-          carregar();
-        };
-        figura.querySelector('figcaption').appendChild(botao);
-        grade.appendChild(figura);
-      });
-    }
-
-    el('btnEntrar').onclick = () => { senha = el('senha').value; carregar(); };
-    el('senha').addEventListener('keydown', (e) => { if (e.key === 'Enter') el('btnEntrar').click(); });
-
-    const socket = io({ query: { tela: 'painel' } });
-    socket.on('foto:nova', () => { if (senha) carregar(); });
-
-    if (senha) carregar();
-  </script>
+  <script src="painel.js"></script>
 </body>
 </html>

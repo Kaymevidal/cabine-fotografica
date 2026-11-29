@@ -38,6 +38,11 @@ function abrir() {
       versao_termo  TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_fotos_ordem ON fotos (oculta, criada_em);
+
+    CREATE TABLE IF NOT EXISTS ajustes (
+      chave TEXT PRIMARY KEY,
+      valor TEXT NOT NULL
+    );
   `);
 
   importarIndiceAntigo();
@@ -85,8 +90,10 @@ function listar() {
   ).all().map(paraFora);
 }
 
+/** o acervo inteiro para o painel, com a marca de quem está fora do telão */
 function listarTudo() {
-  return bd.prepare('SELECT * FROM fotos ORDER BY criada_em DESC').all().map(paraFora);
+  return bd.prepare('SELECT * FROM fotos ORDER BY criada_em DESC').all()
+    .map((l) => ({ ...paraFora(l), oculta: Boolean(l.oculta) }));
 }
 
 function total() {
@@ -153,4 +160,83 @@ function reexibir(id) {
   return r.changes > 0;
 }
 
-module.exports = { abrir, listar, listarTudo, total, salvarFoto, ocultar, reexibir };
+/* ------------------------------------------------------------- ajustes --
+   O que o painel muda e o telão obedece. Fica no banco para sobreviver a
+   reinício da máquina no meio do evento.
+   ----------------------------------------------------------------------- */
+
+const AJUSTES_PADRAO = {
+  transicao: 'fade',        // fade | corte | deslizar | empurrar | zoom
+  segundosPorFoto: 6,
+  ordem: 'recentes',        // recentes | antigas | aleatoria
+  segundosCortina: 25,      // quanto tempo o QR fica na tela
+  mostrarRecem: true,       // o selo "entrou agora"
+};
+
+function ajustes() {
+  const linhas = bd.prepare('SELECT chave, valor FROM ajustes').all();
+  const salvos = {};
+  for (const l of linhas) {
+    try { salvos[l.chave] = JSON.parse(l.valor); } catch (_) { salvos[l.chave] = l.valor; }
+  }
+  return { ...AJUSTES_PADRAO, ...salvos };
+}
+
+function guardarAjustes(novos = {}) {
+  const inserir = bd.prepare(
+    'INSERT INTO ajustes (chave, valor) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor'
+  );
+  const emLote = bd.transaction((itens) => {
+    for (const [chave, valor] of itens) {
+      if (!(chave in AJUSTES_PADRAO)) continue;        // só o que o telão entende
+      inserir.run(chave, JSON.stringify(valor));
+    }
+  });
+  emLote(Object.entries(novos));
+  return ajustes();
+}
+
+/** caminho do arquivo no disco, para o download em lote */
+function caminhoDe(id) {
+  const linha = bd.prepare('SELECT arquivo FROM fotos WHERE id = ?').get(id);
+  if (!linha) return null;
+  const caminho = path.join(config.PASTA_FOTOS, linha.arquivo);
+  return fs.existsSync(caminho) ? { caminho, nome: linha.arquivo } : null;
+}
+
+/** o que a casa precisa guardar como registro: quem autorizou e quando */
+function consentimentos() {
+  return bd.prepare(`
+    SELECT id, arquivo, criada_em, consentiu, consentida_em, versao_termo, oculta
+    FROM fotos ORDER BY criada_em DESC
+  `).all();
+}
+
+/** números simples para a casa saber se valeu a pena */
+function resumo() {
+  const porDia = bd.prepare(`
+    SELECT substr(criada_em, 1, 10) AS dia, COUNT(*) AS n
+    FROM fotos GROUP BY dia ORDER BY dia DESC LIMIT 14
+  `).all();
+  const porEfeito = bd.prepare(`
+    SELECT COALESCE(efeito, 'sem efeito') AS efeito, COUNT(*) AS n
+    FROM fotos GROUP BY efeito ORDER BY n DESC
+  `).all();
+  const porHora = bd.prepare(`
+    SELECT substr(criada_em, 12, 2) AS hora, COUNT(*) AS n
+    FROM fotos GROUP BY hora ORDER BY n DESC LIMIT 1
+  `).get();
+  return {
+    total: bd.prepare('SELECT COUNT(*) AS n FROM fotos').get().n,
+    noTelao: total(),
+    ocultas: bd.prepare('SELECT COUNT(*) AS n FROM fotos WHERE oculta = 1').get().n,
+    porDia,
+    porEfeito,
+    horaDePico: porHora ? porHora.hora : null,
+  };
+}
+
+module.exports = {
+  abrir, listar, listarTudo, total, salvarFoto, ocultar, reexibir,
+  ajustes, guardarAjustes, caminhoDe, consentimentos, resumo,
+};
