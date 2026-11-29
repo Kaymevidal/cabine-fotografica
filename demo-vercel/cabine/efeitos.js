@@ -744,20 +744,50 @@
      Catálogo
      ========================================================================= */
 
+
+  /* =========================================================================
+     Marcas dos efeitos
+
+     Emoji na barra entrega o sistema na hora: cada aparelho desenha de um
+     jeito, a cor briga com a interface e o conjunto parece conversa de
+     celular. Então cada efeito tem a sua marca, traço de 1.6 num quadro de
+     24, herdando a cor de quem a contém.
+     ========================================================================= */
+
+  const MARCAS = {
+    natural:   '<circle cx="12" cy="12" r="7.5"/>',
+    papainoel: '<path d="M5.8 10.6c.5-5 3.9-7.6 8.6-7.1-.7 2.5-.4 5 1 7.1z"/><path d="M4.4 10.6h15.4"/><circle cx="15.8" cy="2.9" r="1.7"/><path d="M7.6 12.6c0 4.4 2 7.4 4.4 7.4s4.4-3 4.4-7.4"/><path d="M9.7 13.9c.7.8 1.5 1.2 2.3 1.2s1.6-.4 2.3-1.2"/>',
+    gorro:     '<path d="M4.8 15c.6-7 5-10.7 11.2-10.1-.9 3.6-.5 7.1 1.2 10.1z"/><path d="M3.2 15h17.6"/><circle cx="18" cy="3.6" r="2.1"/>',
+    rena:      '<path d="M9.1 12.8 7.5 4.3M8.6 9.2 5.2 7.3M8.1 6.3 5.6 4.5"/><path d="M14.9 12.8l1.6-8.5M15.4 9.2l3.4-1.9M15.9 6.3l2.5-1.8"/><path d="M8.7 13.4c.9 3.3 2 5 3.3 5s2.4-1.7 3.3-5"/><circle cx="12" cy="17" r="1.7"/>',
+    nino:      '<circle cx="12" cy="13.4" r="5.6"/><circle cx="6.4" cy="7.4" r="2.5"/><circle cx="17.6" cy="7.4" r="2.5"/><circle cx="12" cy="14.2" r="1.3"/>',
+    oculos:    '<rect x="3.6" y="8.4" width="16.8" height="7.6" rx="3.2"/><path d="M1.5 12.2h2.1M20.4 12.2h2.1"/>',
+    classico:  '<rect x="3.8" y="3.8" width="16.4" height="16.4"/><rect x="7.2" y="7.2" width="9.6" height="9.6"/>',
+    listras:   '<path d="M3.4 16.2 9.6 7.8M8.6 16.2l6.2-8.4M13.8 16.2 20 7.8"/>',
+    nevasca:   '<path d="M12 3.4v17.2M4.6 7.8l14.8 8.4M19.4 7.8 4.6 16.2"/><path d="M9.4 5.2 12 7.4l2.6-2.2M9.4 18.8 12 16.6l2.6 2.2"/>',
+    luzes:     '<path d="M2.6 6.4c3.2 3.4 6.4 5.1 9.4 5.1s6.2-1.7 9.4-5.1"/><path d="M6.6 9.4v2.6M12 11.5v2.8M17.4 9.4v2.6"/><circle cx="6.6" cy="14.2" r="2.2"/><circle cx="12" cy="16.4" r="2.2"/><circle cx="17.4" cy="14.2" r="2.2"/>',
+    estrelado: '<path d="m12 3.6 2.5 5.9 6.4.5-4.9 4.2 1.5 6.2L12 17.1l-5.5 3.3 1.5-6.2-4.9-4.2 6.4-.5z"/>',
+    retro:     '<circle cx="12" cy="12" r="8.4"/><path d="M12 3.6a8.4 8.4 0 0 1 0 16.8z" fill="currentColor" stroke="none"/>',
+    polaroid:  '<rect x="3.8" y="3.4" width="16.4" height="17.2"/><path d="M3.8 16.2h16.4"/><circle cx="12" cy="10" r="3.2"/>',
+  };
+
+  /** devolve a marca pronta para a barra de efeitos */
+  function marca(id) {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"`
+      + ` stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MARCAS[id] || MARCAS.natural}</svg>`;
+  }
+
   const EFEITOS = [
     {
       // o natural é natural de verdade: nenhum filtro, nenhum desenho.
       // A foto sai como a câmera viu.
       id: 'natural',
       nome: 'Natural',
-      icone: '\u{25CB}',
       filtro: 'none',
       desenhar() {},
     },
     {
       id: 'papainoel',
       nome: 'Papai Noel',
-      icone: '\u{1F385}',
       rosto: true,
       filtro: 'saturate(1.08) contrast(1.04)',
       desenhar() {},
@@ -769,7 +799,6 @@
     {
       id: 'gorro',
       nome: 'Só o gorro',
-      icone: '\u{1F3C2}',
       rosto: true,
       filtro: 'saturate(1.08) contrast(1.04)',
       desenhar() {},
@@ -778,7 +807,6 @@
     {
       id: 'rena',
       nome: 'Rena',
-      icone: '\u{1F98C}',
       rosto: true,
       filtro: 'saturate(1.1) contrast(1.05)',
       desenhar() {},
@@ -790,7 +818,6 @@
     {
       id: 'nino',
       nome: 'Abraço do Nino',
-      icone: '\u{1F43B}‍❄️',
       rosto: true,
       filtro: 'saturate(1.08) contrast(1.04)',
       desenhar(ctx, l, a) {
@@ -809,7 +836,6 @@
     {
       id: 'oculos',
       nome: 'Óculos de neve',
-      icone: '\u{1F97D}',
       rosto: true,
       filtro: 'saturate(1.12) contrast(1.06)',
       desenhar(ctx, l, a, t) { neve(ctx, l, a, t, 70); },
@@ -818,7 +844,6 @@
     {
       id: 'classico',
       nome: 'Clássico',
-      icone: '\u{1F384}',
       filtro: 'saturate(1.12) contrast(1.06)',
       desenhar(ctx, l, a) {
         const e = Math.max(10, Math.min(l, a) / 36);
@@ -834,7 +859,6 @@
     {
       id: 'listras',
       nome: 'Listras da casa',
-      icone: '▥',
       filtro: 'saturate(1.05) contrast(1.08)',
       desenhar(ctx, l, a) {
         const faixa = Math.min(l, a) / 14;
@@ -846,7 +870,6 @@
     {
       id: 'nevasca',
       nome: 'Nevasca',
-      icone: '❄️',
       filtro: 'saturate(0.92) brightness(1.06) contrast(1.04) hue-rotate(-8deg)',
       desenhar(ctx, l, a, t) {
         neve(ctx, l, a, t, 130);
@@ -861,7 +884,6 @@
     {
       id: 'luzes',
       nome: 'Luzes',
-      icone: '\u{1F387}',
       filtro: 'saturate(1.2) contrast(1.08) brightness(1.02)',
       desenhar(ctx, l, a, t) {
         bokeh(ctx, l, a, t);
@@ -871,7 +893,6 @@
     {
       id: 'estrelado',
       nome: 'Estrelado',
-      icone: '⭐',
       filtro: 'saturate(1.05) contrast(1.1) brightness(0.98)',
       desenhar(ctx, l, a, t) {
         const g = ctx.createLinearGradient(0, 0, 0, a);
@@ -892,7 +913,6 @@
     {
       id: 'retro',
       nome: 'Retrô P&B',
-      icone: '\u{1F3DE}️',
       filtro: 'grayscale(1) contrast(1.16) brightness(1.04)',
       desenhar(ctx, l, a) {
         const e = Math.max(10, Math.min(l, a) / 34);
@@ -903,7 +923,6 @@
     {
       id: 'polaroid',
       nome: 'Polaroide',
-      icone: '\u{1F4F8}',
       filtro: 'sepia(0.14) saturate(1.08) contrast(1.04)',
       desenhar(ctx, l, a) {
         const borda = Math.min(l, a) / 18;
@@ -924,42 +943,93 @@
     },
   ];
 
+  /* Adesivos. Os emojis saíram: cada celular desenha o seu, e um emoji
+     colado numa foto impressa denuncia o sistema. Ficaram a palavra da casa,
+     composta, e três marcas desenhadas aqui mesmo. */
   const ADESIVOS = [
-    { id: 'gorro', rotulo: '\u{1F385}' },
-    { id: 'rena', rotulo: '\u{1F98C}' },
-    { id: 'arvore', rotulo: '\u{1F384}' },
-    { id: 'floco', rotulo: '❄️' },
-    { id: 'estrela', rotulo: '⭐' },
-    { id: 'sino', rotulo: '\u{1F514}' },
-    { id: 'presente', rotulo: '\u{1F381}' },
-    { id: 'hamburguer', rotulo: '\u{1F354}' },
-    { id: 'hohoho', rotulo: 'HO HO HO', texto: true },
-    { id: 'feliznatal', rotulo: 'FELIZ NATAL', texto: true },
+    { id: 'feliznatal', rotulo: 'FELIZ NATAL', tipo: 'texto' },
+    { id: 'hohoho', rotulo: 'HO HO HO', tipo: 'texto' },
+    { id: 'ano', rotulo: '2026', tipo: 'texto' },
+    { id: 'estrela', rotulo: 'Estrela', tipo: 'estrela' },
+    { id: 'floco', rotulo: 'Floco', tipo: 'floco' },
+    { id: 'gorro', rotulo: 'Gorro', tipo: 'gorro' },
   ];
 
+  /** floco de neve geométrico, seis braços com as farpas */
+  function flocoDesenhado(ctx, r, cor) {
+    ctx.save();
+    ctx.strokeStyle = cor;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = r * 0.14;
+    for (let i = 0; i < 6; i += 1) {
+      ctx.save();
+      ctx.rotate((Math.PI / 3) * i);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -r);
+      ctx.moveTo(0, -r * 0.58);
+      ctx.lineTo(-r * 0.3, -r * 0.82);
+      ctx.moveTo(0, -r * 0.58);
+      ctx.lineTo(r * 0.3, -r * 0.82);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  /** gorro em silhueta, a mesma linguagem das marcas da barra */
+  function gorroDesenhado(ctx, r) {
+    ctx.save();
+    ctx.fillStyle = VERMELHO;
+    ctx.beginPath();
+    ctx.moveTo(-r, r * 0.34);
+    ctx.quadraticCurveTo(-r * 0.74, -r * 0.92, r * 0.42, -r * 0.72);
+    ctx.quadraticCurveTo(r * 0.2, -r * 0.1, r, r * 0.34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = BRANCO;
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.4, r * 1.06, r * 0.26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(r * 0.46, -r * 0.74, r * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function desenharAdesivo(ctx, adesivo, l, a) {
-    const { rotulo, texto, x, y, escala, giro } = adesivo;
+    const { rotulo, tipo, x, y, escala, giro } = adesivo;
     const base = Math.min(l, a);
     ctx.save();
     ctx.translate(x * l, y * a);
     ctx.rotate(giro || 0);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    if (texto) {
-      const tamanho = base * 0.1 * escala;
-      fonte(ctx, tamanho, '900');
-      ctx.lineWidth = tamanho / 6;
+
+    if (tipo === 'texto') {
+      const tamanho = base * 0.085 * escala;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `400 ${tamanho}px "Alfa Slab One", Rockwell, Georgia, serif`;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = tamanho / 4.5;
       ctx.strokeStyle = BRANCO;
       ctx.strokeText(rotulo, 0, 0);
       ctx.fillStyle = VERMELHO;
       ctx.fillText(rotulo, 0, 0);
-    } else {
-      const tamanho = base * 0.22 * escala;
-      ctx.font = `${tamanho}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-      ctx.shadowColor = 'rgba(0,0,0,0.35)';
-      ctx.shadowBlur = tamanho / 8;
-      ctx.fillText(rotulo, 0, 0);
+    } else if (tipo === 'floco') {
+      const r = base * 0.085 * escala;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.3)';
+      ctx.shadowBlur = r * 0.4;
+      flocoDesenhado(ctx, r * 1.2, 'rgba(230,242,255,0.95)');
+      ctx.restore();
+      flocoDesenhado(ctx, r, BRANCO);
+    } else if (tipo === 'estrela') {
+      const r = base * 0.085 * escala;
+      estrela(ctx, 0, 0, r, DOURADO, 1);
+    } else if (tipo === 'gorro') {
+      gorroDesenhado(ctx, base * 0.075 * escala);
     }
+
     ctx.restore();
   }
 
@@ -980,5 +1050,5 @@
     ctx.restore();
   }
 
-  window.Natal = { EFEITOS, ADESIVOS, desenharAdesivo, marcaDaCasa };
+  window.Natal = { EFEITOS, ADESIVOS, desenharAdesivo, marcaDaCasa, marca };
 })();
