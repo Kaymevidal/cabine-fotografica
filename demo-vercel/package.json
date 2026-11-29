@@ -1,0 +1,6 @@
+{
+  "name": "natal-jazz-demo",
+  "private": true,
+  "type": "commonjs",
+  "dependencies": { "qrcode": "^1.5.4" }
+}

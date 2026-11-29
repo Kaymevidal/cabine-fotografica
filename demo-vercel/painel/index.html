@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#121110" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="robots" content="noindex" />
+  <title>Painel</title>
+  <link rel="stylesheet" href="/painel/painel.css" />
+</head>
+<body>
+
+  <!-- ============================== entrada ============================== -->
+  <div class="entrada-tela" id="telaEntrada">
+    <form class="entrada" id="formEntrada">
+      <p class="marca">Cabine</p>
+      <h1>Painel do estabelecimento</h1>
+      <p>Fotos, telão e acervo da noite.</p>
+      <input type="password" id="senha" placeholder="Senha" autocomplete="current-password" />
+      <button class="botao forte cheio" type="submit">Entrar</button>
+      <p class="recado ruim" id="recadoEntrada" style="margin-top:12px"></p>
+    </form>
+  </div>
+
+  <!-- =============================== painel =============================== -->
+  <div class="app" id="app">
+
+    <header class="topo">
+      <span class="casa" id="casaTopo">Painel</span>
+      <span class="pulso" id="pulso">sem telão</span>
+    </header>
+
+    <nav class="navegacao">
+      <div class="so-computador">
+        <p class="casa" id="casaBarra">Painel</p>
+        <span class="pulso" id="pulsoBarra">sem telão</span>
+      </div>
+      <button class="aqui" data-vai="fotos">Fotos</button>
+      <button data-vai="telao">Telão</button>
+      <button data-vai="slide">Slide</button>
+      <button data-vai="resumo">Resumo</button>
+      <button data-vai="acervo">Acervo</button>
+      <div class="so-computador rodape-barra">
+        <button class="botao miudo cheio" id="btnSair">Sair</button>
+      </div>
+    </nav>
+
+    <main class="conteudo">
+
+      <!-- ----------------------------- fotos ----------------------------- -->
+      <section class="secao aqui" data-secao="fotos">
+        <h2>Fotos</h2>
+        <p class="intro">Tudo o que foi tirado, desde o primeiro dia. Tirar do telão esconde a foto do slide e mantém o arquivo guardado.</p>
+
+        <div class="comando">
+          <div class="filtros">
+            <button class="escolha marcada" data-filtro="telao">No telão</button>
+            <button class="escolha" data-filtro="fora">Fora</button>
+            <button class="escolha" data-filtro="todas">Todas</button>
+          </div>
+          <div class="linha-selecao">
+            <span class="quantas" id="quantas">Toque nas fotos para escolher</span>
+            <button class="botao miudo" id="btnTudo">Marcar tudo</button>
+          </div>
+        </div>
+
+        <div class="fila acoes sumiu" id="acoes">
+          <button class="botao forte miudo" id="btnBaixarSel">Baixar</button>
+          <button class="botao miudo" id="btnFixar">Fixar no telão</button>
+          <button class="botao miudo" id="btnDevolver">Devolver</button>
+          <button class="botao risco miudo" id="btnTirar">Tirar do telão</button>
+        </div>
+
+        <p class="recado" id="recadoFotos"></p>
+        <div class="grade" id="grade"></div>
+        <p class="nada sumiu" id="semFotos">Nenhuma foto por aqui ainda.</p>
+      </section>
+
+      <!-- ----------------------------- telão ----------------------------- -->
+      <section class="secao" data-secao="telao">
+        <h2>Telão ao vivo</h2>
+        <p class="intro">Comandos que chegam na hora, sem precisar tocar no computador do totem nem na televisão.</p>
+
+        <div class="caixa">
+          <h3>Slide</h3>
+          <p class="nota">Útil para segurar a foto de um aniversário ou destravar a tela.</p>
+          <div class="fila">
+            <button class="botao" id="btnPausar">Pausar</button>
+            <button class="botao" id="btnSeguir">Voltar a rodar</button>
+            <button class="botao" id="btnPular">Pular</button>
+          </div>
+        </div>
+
+        <div class="caixa">
+          <h3>Código na tela</h3>
+          <p class="nota">Chama gente nova sem esperar o rodízio normal.</p>
+          <div class="fila">
+            <button class="botao" id="btnMostrarQR">Mostrar agora</button>
+            <button class="botao" id="btnFecharQR">Fechar</button>
+            <button class="botao" id="btnRecarregar">Recarregar o telão</button>
+          </div>
+          <p class="recado" id="recadoTelao" style="margin-top:14px"></p>
+        </div>
+      </section>
+
+      <!-- ----------------------------- slide ----------------------------- -->
+      <section class="secao" data-secao="slide">
+        <h2>Slide</h2>
+        <p class="intro">Muda no telão no mesmo instante em que você escolhe.</p>
+
+        <div class="caixa">
+          <h3>Como as fotos trocam</h3>
+
+          <div class="campo">
+            <label>Transição</label>
+            <div class="escolhas" id="opcTransicao">
+              <button class="escolha" data-valor="fade">Dissolve</button>
+              <button class="escolha" data-valor="corte">Corte seco</button>
+              <button class="escolha" data-valor="deslizar">Deslizar</button>
+              <button class="escolha" data-valor="empurrar">Empurrar</button>
+              <button class="escolha" data-valor="zoom">Zoom lento</button>
+            </div>
+          </div>
+
+          <div class="campo">
+            <label>Cada foto fica <span class="num" id="vSegundos">6</span> segundos</label>
+            <input type="range" id="segundosPorFoto" min="3" max="20" step="1" />
+          </div>
+
+          <div class="campo">
+            <label>Ordem</label>
+            <div class="escolhas" id="opcOrdem">
+              <button class="escolha" data-valor="recentes">Mais novas primeiro</button>
+              <button class="escolha" data-valor="antigas">Mais antigas primeiro</button>
+              <button class="escolha" data-valor="aleatoria">Embaralhada</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="caixa">
+          <h3>Código e selo</h3>
+          <div class="campo">
+            <label>O código fica <span class="num" id="vCortina">25</span> segundos na tela</label>
+            <input type="range" id="segundosCortina" min="10" max="60" step="5" />
+          </div>
+          <div class="campo">
+            <label class="chave">
+              <input type="checkbox" id="mostrarRecem" />
+              <span>Marcar a foto que acabou de chegar</span>
+            </label>
+          </div>
+          <p class="recado" id="recadoSlide" style="margin-top:14px"></p>
+        </div>
+      </section>
+
+      <!-- ----------------------------- resumo ---------------------------- -->
+      <section class="secao" data-secao="resumo">
+        <h2>Resumo</h2>
+        <p class="intro">Como a cabine está indo.</p>
+
+        <div class="numeros" id="numeros"></div>
+
+        <div class="caixa">
+          <h3>Fotos por dia</h3>
+          <div class="barras" id="barrasDia" style="margin-top:14px"></div>
+        </div>
+
+        <div class="caixa">
+          <h3>Efeitos mais usados</h3>
+          <div class="barras" id="barrasEfeito" style="margin-top:14px"></div>
+        </div>
+      </section>
+
+      <!-- ----------------------------- acervo ---------------------------- -->
+      <section class="secao" data-secao="acervo">
+        <h2>Acervo</h2>
+        <p class="intro">As fotos ficam guardadas e não se apagam sozinhas. Ainda assim, vale baixar uma cópia no fim de cada noite.</p>
+
+        <div class="caixa">
+          <h3>Baixar</h3>
+          <div class="fila">
+            <button class="botao forte" id="btnBaixarTudo">Todas as fotos</button>
+            <button class="botao" id="btnConsentimentos">Registro de autorizações</button>
+          </div>
+        </div>
+
+        <div class="caixa">
+          <h3>Autorização de imagem</h3>
+          <p class="nota">
+            Nenhuma foto entra sem a pessoa aceitar o termo, e o aceite fica gravado
+            com data e versão. O registro de autorizações é a planilha que comprova
+            isso, caso alguém questione uma publicação.
+          </p>
+          <p class="nota" style="margin-bottom:0">
+            Para atender o pedido de alguém que não quer mais aparecer, use a aba
+            Fotos: a imagem sai do telão e o registro continua guardado.
+          </p>
+        </div>
+
+        <div class="caixa">
+          <h3>Sair</h3>
+          <p class="nota">Encerra a sessão neste aparelho.</p>
+          <button class="botao" id="btnSairAcervo">Sair do painel</button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="/painel/painel.js"></script>
+</body>
+</html>
