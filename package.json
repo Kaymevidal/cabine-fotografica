@@ -7,7 +7,10 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "certificado": "node scripts/certificado.js"
+    "certificado": "node scripts/certificado.js",
+    "espelhar": "node scripts/espelhar-web.js",
+    "teste": "node testes/salvar.js && node testes/queda.js",
+    "teste:espelho": "node testes/espelho.js"
   },
   "engines": {
     "node": ">=18"

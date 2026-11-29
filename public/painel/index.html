@@ -29,13 +29,13 @@
 
     <header class="topo">
       <span class="casa" id="casaTopo">Painel</span>
-      <span class="pulso" id="pulso">sem telão</span>
+      <span class="pulso" id="pulso">verificando…</span>
     </header>
 
     <nav class="navegacao">
       <div class="so-computador">
         <p class="casa" id="casaBarra">Painel</p>
-        <span class="pulso" id="pulsoBarra">sem telão</span>
+        <span class="pulso" id="pulsoBarra">verificando…</span>
       </div>
       <button class="aqui" data-vai="fotos">Fotos</button>
       <button data-vai="telao">Telão</button>
@@ -108,7 +108,7 @@
       <!-- ----------------------------- slide ----------------------------- -->
       <section class="secao" data-secao="slide">
         <h2>Slide</h2>
-        <p class="intro">Muda no telão no mesmo instante em que você escolhe.</p>
+        <p class="intro">Escolha como quiser e clique em Salvar: o telão recebe tudo de uma vez, sem piscar a cada ajuste.</p>
 
         <div class="caixa">
           <h3>Como as fotos trocam</h3>
@@ -155,7 +155,6 @@
               <span>Marcar a foto que acabou de chegar</span>
             </label>
           </div>
-          <p class="recado" id="recadoSlide" style="margin-top:14px"></p>
         </div>
       </section>
 
@@ -211,6 +210,21 @@
       </section>
 
     </main>
+
+    <!-- ------------------------- salvar e sincronizar -------------------- -->
+    <!-- Fica por cima do conteúdo e só aparece quando há algo pendente.
+         É o único ponto que escreve no telão. -->
+    <div class="barra-salvar sumiu" id="barraSalvar">
+      <div class="barra-salvar-texto">
+        <strong id="quantasMudancas">1 alteração para salvar</strong>
+        <span>O telão só muda quando você salvar.</span>
+        <p class="recado" id="recadoSalvar"></p>
+      </div>
+      <div class="barra-salvar-acoes">
+        <button class="botao miudo" id="btnDescartar">Descartar</button>
+        <button class="botao forte" id="btnSalvar">Salvar e sincronizar</button>
+      </div>
+    </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
