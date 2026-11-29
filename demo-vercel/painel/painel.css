@@ -170,7 +170,7 @@ button, input, select { font: inherit; color: inherit; }
 .navegacao .so-computador { display: none; }
 
 .conteudo {
-  padding: 18px 16px calc(84px + env(safe-area-inset-bottom));
+  padding: 18px 16px calc(186px + env(safe-area-inset-bottom));
   max-width: 1120px;
 }
 
@@ -366,6 +366,10 @@ figure:hover { border-color: var(--linha-viva); }
 figure.marcada { border-color: var(--sinal); }
 figure.fora img { opacity: 0.32; filter: grayscale(1); }
 
+/* mexida e ainda não salva: a linha âmbar tracejada diz que falta o Salvar */
+figure.pendente { border-color: var(--sinal); border-style: dashed; }
+figure.pendente .etiqueta { background: var(--sinal); color: #1a1205; }
+
 figure img {
   width: 100%;
   aspect-ratio: 1;
@@ -446,6 +450,54 @@ figure.marcada .visto {
   font-size: 10.5px;
   font-weight: 600;
   color: var(--meio);
+}
+
+/* ====================================================================
+   Salvar e sincronizar
+
+   Única porta de saída para o telão. Aparece quando há pendência e fica
+   acima da navegação do celular, nunca por baixo dela.
+   ==================================================================== */
+.barra-salvar {
+  position: fixed;
+  z-index: 30;
+  left: 0; right: 0;
+  bottom: calc(47px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 13px 16px;
+  background: var(--piso);
+  border-top: 1px solid var(--sinal);
+}
+.barra-salvar.sumiu { display: none; }
+
+.barra-salvar-texto { flex: 1 1 200px; min-width: 0; }
+.barra-salvar-texto strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.barra-salvar-texto span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--meio);
+}
+.barra-salvar-texto .recado { margin-top: 4px; }
+
+.barra-salvar-acoes {
+  display: flex;
+  gap: 9px;
+  flex: 0 0 auto;
+}
+.barra-salvar-acoes .botao.forte { min-width: 160px; justify-content: center; }
+
+@media (max-width: 420px) {
+  .barra-salvar-acoes { width: 100%; }
+  .barra-salvar-acoes .botao { flex: 1 1 auto; min-width: 0; }
 }
 
 .nada {
@@ -557,7 +609,12 @@ figure.marcada .visto {
 
   .conteudo {
     margin-left: var(--barra);
-    padding: 34px 38px 60px;
+    padding: 34px 38px 132px;
+  }
+  .barra-salvar {
+    left: var(--barra);
+    bottom: 0;
+    padding: 15px 38px;
   }
   .secao > h2 { font-size: 22px; }
   .caixa { padding: 22px; }

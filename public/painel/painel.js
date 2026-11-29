@@ -1,6 +1,10 @@
 /* ===========================================================================
    Painel administrativo — mesma versão para qualquer estabelecimento.
    A senha fica só na aba aberta; nada é guardado no aparelho.
+
+   Nada vai para o telão no clique. O painel junta o que a pessoa mexeu num
+   rascunho e manda tudo de uma vez quando ela aperta Salvar: num evento
+   cheio, cada clique indo direto fazia o telão piscar no meio do salão.
    =========================================================================== */
 (() => {
   'use strict';
@@ -13,6 +17,13 @@
   let filtro = 'telao';
   let ajustes = {};
   const escolhidas = new Set();
+
+  /* O que está mexido e ainda não foi salvo. */
+  const rascunho = {
+    ajustes: {},
+    ocultar: new Set(),
+    devolver: new Set(),
+  };
 
   /* ---------------------------------------------------------- pedidos */
   async function pedir(caminho, opcoes = {}) {
@@ -89,7 +100,11 @@
     document.title = `Painel — ${nome}`;
   }
 
+  /* Quantos telões estão de pé agora. O número vem do ponto que cada tela
+     bate em /api/presenca, não de quem está com socket aberto: um painel
+     aberto depois do totem mostrava "sem telão" para sempre. */
   function telasLigadas(n) {
+    if (typeof n !== 'number') return;
     const texto = n === 0 ? 'sem telão' : n === 1 ? '1 telão ligado' : `${n} telões ligados`;
     ['pulso', 'pulsoBarra'].forEach((id) => {
       el(id).textContent = texto;
@@ -97,17 +112,107 @@
     });
   }
 
+  /* ----------------------------------------------------------- salvar */
+  function pendencias() {
+    return Object.keys(rascunho.ajustes).length + rascunho.ocultar.size + rascunho.devolver.size;
+  }
+
+  /* Como a foto vai ficar depois de salvar, não como está no servidor. */
+  function ocultaDepois(foto) {
+    if (rascunho.ocultar.has(foto.id)) return true;
+    if (rascunho.devolver.has(foto.id)) return false;
+    return Boolean(foto.oculta);
+  }
+
+  const pendente = (foto) => rascunho.ocultar.has(foto.id) || rascunho.devolver.has(foto.id);
+
+  function pintarSalvar() {
+    const n = pendencias();
+    el('barraSalvar').classList.toggle('sumiu', n === 0);
+    el('quantasMudancas').textContent = n === 1
+      ? '1 alteração para salvar'
+      : `${n} alterações para salvar`;
+  }
+
+  function limparRascunho() {
+    rascunho.ajustes = {};
+    rascunho.ocultar.clear();
+    rascunho.devolver.clear();
+  }
+
+  async function salvarTudo() {
+    if (!pendencias()) return;
+    const botao = el('btnSalvar');
+    const rotulo = botao.textContent;
+    botao.disabled = true;
+    botao.textContent = 'Salvando…';
+    try {
+      const dados = await (await pedir('/api/painel/aplicar', {
+        method: 'POST',
+        body: JSON.stringify({
+          ajustes: rascunho.ajustes,
+          ocultar: [...rascunho.ocultar],
+          devolver: [...rascunho.devolver],
+        }),
+      })).json();
+
+      ajustes = dados.ajustes;
+      limparRascunho();
+      mostrarAjustes();
+      await carregarFotos();
+      telasLigadas(dados.telas);
+
+      botao.textContent = 'Salvo';
+      const partes = [];
+      if (dados.tirou) partes.push(`${dados.tirou} fora do telão`);
+      if (dados.voltou) partes.push(`${dados.voltou} de volta`);
+      recado('recadoSalvar', partes.length
+        ? `Telão sincronizado — ${partes.join(', ')}.`
+        : 'Telão sincronizado.');
+      setTimeout(() => { botao.textContent = rotulo; botao.disabled = false; }, 1600);
+    } catch (erro) {
+      botao.textContent = rotulo;
+      botao.disabled = false;
+      if (erro.message !== 'senha') {
+        recado('recadoSalvar', 'Não consegui salvar. O telão continua como estava.', true);
+      }
+    }
+  }
+
+  el('btnSalvar').addEventListener('click', salvarTudo);
+
+  el('btnDescartar').addEventListener('click', () => {
+    limparRascunho();
+    mostrarAjustes();
+    pintar();
+    recado('recadoSalvar', 'Alterações descartadas.');
+  });
+
+  // sair da página com coisa pendente é perder trabalho sem perceber
+  window.addEventListener('beforeunload', (e) => {
+    if (pendencias()) { e.preventDefault(); e.returnValue = ''; }
+  });
+
   /* ------------------------------------------------------------ fotos */
   async function carregarFotos() {
     const dados = await (await pedir('/api/painel/fotos')).json();
     fotos = dados.fotos || [];
+    telasLigadas(dados.telas);
     // a releitura automática não pode desmarcar o que a pessoa escolheu,
     // nem manter escolhida uma foto que sumiu do acervo
     const vivas = new Set(fotos.map((f) => f.id));
     [...escolhidas].forEach((id) => { if (!vivas.has(id)) escolhidas.delete(id); });
+    [rascunho.ocultar, rascunho.devolver].forEach((conjunto) => {
+      [...conjunto].forEach((id) => { if (!vivas.has(id)) conjunto.delete(id); });
+    });
     pintar();
   }
 
+  /* O filtro segue o que está salvo no servidor, não o rascunho: se
+     seguisse o rascunho, a foto que você acabou de marcar para devolver
+     desapareceria da aba "Fora" no mesmo clique, sem jeito de conferir nem
+     de desmarcar. Ela fica onde está, com a etiqueta do que vai acontecer,
+     e só troca de aba depois de salvar. */
   const visiveis = () => (
     filtro === 'telao' ? fotos.filter((f) => !f.oculta)
       : filtro === 'fora' ? fotos.filter((f) => f.oculta)
@@ -121,10 +226,12 @@
     el('semFotos').classList.toggle('sumiu', lista.length > 0);
 
     lista.forEach((foto) => {
+      const fora = ocultaDepois(foto);
       const fig = document.createElement('figure');
       fig.dataset.id = foto.id;
       fig.classList.toggle('marcada', escolhidas.has(foto.id));
-      fig.classList.toggle('fora', Boolean(foto.oculta));
+      fig.classList.toggle('fora', fora);
+      fig.classList.toggle('pendente', pendente(foto));
 
       const quando = new Date(foto.criadaEm);
       const img = document.createElement('img');
@@ -153,10 +260,10 @@
 
       fig.append(img, visto, legenda, direito);
 
-      if (foto.oculta) {
+      if (fora || pendente(foto)) {
         const tag = document.createElement('span');
         tag.className = 'etiqueta';
-        tag.textContent = 'fora';
+        tag.textContent = pendente(foto) ? (fora ? 'sai ao salvar' : 'volta ao salvar') : 'fora';
         fig.appendChild(tag);
       }
 
@@ -170,6 +277,7 @@
     });
 
     contar();
+    pintarSalvar();
   }
 
   function contar() {
@@ -199,22 +307,41 @@
     pintar();
   });
 
-  async function lote(acao) {
-    const dados = await (await pedir('/api/painel/fotos/lote', {
-      method: 'POST',
-      body: JSON.stringify({ ids: [...escolhidas], acao }),
-    })).json();
+  /* Tirar e devolver entram no rascunho. A foto já aparece na tela como vai
+     ficar, com a etiqueta dizendo o que acontece quando salvar. */
+  function marcarLote(acao) {
+    const querOculta = acao !== 'devolver';
+    const alvo = querOculta ? rascunho.ocultar : rascunho.devolver;
+    const oposto = querOculta ? rascunho.devolver : rascunho.ocultar;
+    let mexidas = 0;
+
+    escolhidas.forEach((id) => {
+      const foto = fotos.find((f) => f.id === id);
+      if (!foto) return;
+      oposto.delete(id);
+      if (Boolean(foto.oculta) === querOculta) {
+        alvo.delete(id);                 // volta ao que o servidor já tem
+      } else {
+        alvo.add(id);
+        mexidas += 1;
+      }
+    });
+
     escolhidas.clear();
-    await carregarFotos();
-    recado('recadoFotos', acao === 'devolver'
-      ? `${dados.mexidas} de volta ao telão.`
-      : `${dados.mexidas} fora do telão. Os arquivos continuam guardados.`);
+    pintar();
+    const quantas = mexidas === 1 ? '1 foto marcada' : `${mexidas} fotos marcadas`;
+    recado('recadoFotos', mexidas === 0
+      ? 'Essas fotos já estavam assim.'
+      : querOculta
+        ? `${quantas} para sair do telão. Clique em Salvar.`
+        : `${quantas} para voltar ao telão. Clique em Salvar.`);
   }
 
-  el('btnTirar').addEventListener('click', () => lote('ocultar'));
-  el('btnDevolver').addEventListener('click', () => lote('devolver'));
+  el('btnTirar').addEventListener('click', () => marcarLote('ocultar'));
+  el('btnDevolver').addEventListener('click', () => marcarLote('devolver'));
   el('btnBaixarSel').addEventListener('click', () => baixar(`/api/painel/zip?ids=${[...escolhidas].join(',')}`));
 
+  /* Prender uma foto é comando ao vivo, não ajuste: vale na hora. */
   el('btnFixar').addEventListener('click', async () => {
     await pedir('/api/painel/telao', {
       method: 'POST',
@@ -244,13 +371,21 @@
     const dados = await (await pedir('/api/painel/ajustes')).json();
     ajustes = dados.ajustes;
     nomeDaCasa(dados.nomeCasa);
-    marcar('opcTransicao', ajustes.transicao);
-    marcar('opcOrdem', ajustes.ordem);
-    el('segundosPorFoto').value = ajustes.segundosPorFoto;
-    el('vSegundos').textContent = ajustes.segundosPorFoto;
-    el('segundosCortina').value = ajustes.segundosCortina;
-    el('vCortina').textContent = ajustes.segundosCortina;
-    el('mostrarRecem').checked = ajustes.mostrarRecem !== false;
+    telasLigadas(dados.telas);
+    mostrarAjustes();
+  }
+
+  /** põe nos controles o valor salvo, com o rascunho em cima */
+  function mostrarAjustes() {
+    const v = { ...ajustes, ...rascunho.ajustes };
+    marcar('opcTransicao', v.transicao);
+    marcar('opcOrdem', v.ordem);
+    el('segundosPorFoto').value = v.segundosPorFoto;
+    el('vSegundos').textContent = v.segundosPorFoto;
+    el('segundosCortina').value = v.segundosCortina;
+    el('vCortina').textContent = v.segundosCortina;
+    el('mostrarRecem').checked = v.mostrarRecem !== false;
+    pintarSalvar();
   }
 
   function marcar(grupo, valor) {
@@ -259,33 +394,31 @@
     });
   }
 
-  async function salvar(mudanca, aviso) {
-    const dados = await (await pedir('/api/painel/ajustes', {
-      method: 'PUT', body: JSON.stringify(mudanca),
-    })).json();
-    ajustes = dados.ajustes;
-    recado('recadoSlide', aviso);
+  /** anota no rascunho; se voltar ao valor salvo, deixa de ser mudança */
+  function anotar(chave, valor) {
+    if (ajustes[chave] === valor) delete rascunho.ajustes[chave];
+    else rascunho.ajustes[chave] = valor;
+    pintarSalvar();
   }
 
-  [['opcTransicao', 'transicao', 'Transição trocada no telão.'],
-   ['opcOrdem', 'ordem', 'Ordem trocada no telão.']].forEach(([grupo, chave, aviso]) => {
+  [['opcTransicao', 'transicao'], ['opcOrdem', 'ordem']].forEach(([grupo, chave]) => {
     el(grupo).addEventListener('click', (e) => {
       const alvo = e.target.closest('.escolha');
       if (!alvo) return;
       marcar(grupo, alvo.dataset.valor);
-      salvar({ [chave]: alvo.dataset.valor }, aviso);
+      anotar(chave, alvo.dataset.valor);
     });
   });
 
-  [['segundosPorFoto', 'vSegundos', 'segundosPorFoto', 'Tempo de cada foto atualizado.'],
-   ['segundosCortina', 'vCortina', 'segundosCortina', 'Tempo do código atualizado.']]
-    .forEach(([campo, mostrador, chave, aviso]) => {
-      el(campo).addEventListener('input', (e) => { el(mostrador).textContent = e.target.value; });
-      el(campo).addEventListener('change', (e) => salvar({ [chave]: Number(e.target.value) }, aviso));
+  [['segundosPorFoto', 'vSegundos'], ['segundosCortina', 'vCortina']]
+    .forEach(([campo, mostrador]) => {
+      el(campo).addEventListener('input', (e) => {
+        el(mostrador).textContent = e.target.value;
+        anotar(campo, Number(e.target.value));
+      });
     });
 
-  el('mostrarRecem').addEventListener('change', (e) =>
-    salvar({ mostrarRecem: e.target.checked }, 'Selo atualizado.'));
+  el('mostrarRecem').addEventListener('change', (e) => anotar('mostrarRecem', e.target.checked));
 
   /* ----------------------------------------------------------- resumo */
   async function carregarResumo() {
@@ -352,7 +485,7 @@
      ao mesmo tempo (o dono no caixa, alguém da equipe no salão) não se
      enxergam, e na demonstração web não há socket nenhum. Então o painel
      relê o acervo no relógio: o que um esconde some da tela do outro em até
-     cinco segundos. */
+     cinco segundos. A mesma resposta traz quantos telões estão de pé. */
   const RELEITURA = 5000;
   let relogio = null;
 
@@ -374,7 +507,6 @@
     if (typeof io !== 'function') return;
     const socket = io({ query: { tela: 'painel' } });
     socket.on('foto:nova', () => carregarFotos());
-    socket.on('telas:mudou', (n) => telasLigadas(n));
   }
 
   if (senha) entrar(senha);

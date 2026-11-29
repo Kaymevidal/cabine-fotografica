@@ -54,8 +54,17 @@
 
   // --------------------------------------------------------------- contador
   // o contador saiu do telão; a conta continua só para a lógica interna
+  /* O rodape do telao mostrava um travessao fixo: o elemento existia, era
+     lido para a lista, e nunca recebia texto nenhum. Num telao de salao
+     isso fica a noite inteira na tela. */
   function atualizarConta(valor) {
     quantidade = Math.max(0, valor);
+    if (!el.conta) return;
+    el.conta.textContent = quantidade === 0
+      ? 'a primeira foto pode ser a sua'
+      : quantidade === 1
+        ? '1 foto no telão'
+        : `${quantidade} fotos no telão`;
   }
 
   // ----------------------------------------------------------------- slide
@@ -236,6 +245,70 @@
     }
   }
 
+  /* ------------------------------------------------------- estar no ar
+     O aviso de "sem conexao" aparecia na primeira resposta perdida. Uma
+     consulta lenta num telao que pergunta de dois em dois segundos e
+     normal, e o cartaz piscando no meio do salao passa a impressao de que
+     o sistema vive caindo. Agora precisam falhar tres seguidas — seis
+     segundos de silencio de verdade — e a primeira resposta boa limpa a
+     conta. */
+  const FALHAS_PARA_AVISAR = 3;
+  const CARENCIA_QUEDA = 4000;
+  let falhas = 0;
+  let relogioQueda = null;
+
+  function deuCerto() {
+    falhas = 0;
+    clearTimeout(relogioQueda);
+    relogioQueda = null;
+    el.aviso.classList.remove("no-ar");
+  }
+
+  function falhou() {
+    falhas += 1;
+    if (falhas >= FALHAS_PARA_AVISAR) el.aviso.classList.add("no-ar");
+  }
+
+  /* Com WebSocket a queda e um evento unico, nao uma sequencia de respostas
+     perdidas: contar tres nunca chegaria a avisar. Mas a propria socket.io
+     reconecta sozinha em menos de um segundo na maioria das quedas, e o
+     cartaz piscando a cada reconexao e justamente o que dava a impressao de
+     sistema caindo. Entao espera quatro segundos: se voltar, ninguem no
+     salao viu nada; se nao voltar, o aviso sobe. */
+  function avisarSeNaoVoltar() {
+    if (relogioQueda) return;
+    relogioQueda = setTimeout(() => {
+      relogioQueda = null;
+      el.aviso.classList.add("no-ar");
+    }, CARENCIA_QUEDA);
+  }
+
+  /* O painel mostra ao dono se o telao esta rodando. Para isso o telao
+     bate ponto: um identificador fixo desta aba, de cinco em cinco
+     segundos. Serve igual no servidor da casa e na web. */
+  const EU = (() => {
+    let id = sessionStorage.getItem("idTela");
+    if (!id) {
+      id = "tela-" + Math.random().toString(36).slice(2, 10);
+      sessionStorage.setItem("idTela", id);
+    }
+    return id;
+  })();
+
+  function baterPonto() {
+    fetch("/api/presenca", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: EU, tela: "totem" }),
+      keepalive: true,
+    }).catch(() => {});
+  }
+
+  function ligarPonto() {
+    baterPonto();
+    setInterval(baterPonto, 5000);
+  }
+
   async function carregarFotos() {
     try {
       const dados = await (await fetch('/api/fotos', { cache: 'no-store' })).json();
@@ -243,10 +316,10 @@
       fotos.forEach((f) => vistas.add(f.id));
       ordenar();
       atualizarConta(dados.total || 0);
-      el.aviso.classList.remove('no-ar');
+      deuCerto();
       return true;
     } catch (_) {
-      el.aviso.classList.add('no-ar');
+      falhou();
       return false;
     }
   }
@@ -254,8 +327,8 @@
   /** servidor do totem: a foto chega por WebSocket */
   function ligarSocket() {
     const socket = io({ query: { tela: 'totem' } });
-    socket.on('connect', () => el.aviso.classList.remove('no-ar'));
-    socket.on('disconnect', () => el.aviso.classList.add('no-ar'));
+    socket.on('connect', () => deuCerto());
+    socket.on('disconnect', () => avisarSeNaoVoltar());
     socket.on('foto:nova', chegou);
     socket.on('foto:removida', ({ id }) => {
       fotos = fotos.filter((f) => f.id !== id);
@@ -309,6 +382,10 @@
         fecharCortina();
       } else if (acao === 'recarregar') {
         location.reload();
+      } else if (acao === 'sincronizar') {
+        /* O dono clicou em Salvar no painel: pega acervo e ajustes agora,
+           sem esperar o proximo tique nem recarregar a pagina. */
+        sincronizarAgora();
       }
     }
   }
@@ -316,49 +393,55 @@
   /* Demonstração na web: sem conexão aberta, então pergunta de dois em dois.
      O que o socket empurraria — foto nova, ajuste trocado, comando do painel —
      vem pendurado na mesma resposta. */
-  function ligarBusca() {
-    let ultimoComando = 0;
+  let ultimoComando = 0;
 
-    setInterval(async () => {
-      try {
-        const dados = await (await fetch('/api/fotos', { cache: 'no-store' })).json();
-        el.aviso.classList.remove('no-ar');
+  /* Uma passada completa: acervo, ajustes e comando do painel. Roda no
+     relogio e tambem na hora em que o painel manda "sincronizar", para que
+     o Salvar apareca no telao sem esperar o proximo tique. */
+  async function sincronizarAgora() {
+    try {
+      const dados = await (await fetch('/api/fotos', { cache: 'no-store' })).json();
+      deuCerto();
 
-        if (dados.ajustes) {
-          const ordemAntiga = ajustes.ordem;
-          ajustes = { ...ajustes, ...dados.ajustes };
-          if (ajustes.ordem !== ordemAntiga) { ordenar(); posicao = 0; }
-        }
-
-        const lista = dados.fotos || [];
-
-        lista.slice().reverse().forEach((f) => {
-          if (!vistas.has(f.id)) chegou(f);
-        });
-
-        /* O painel esconde fotos, então a busca também tira: sem isto uma
-           foto retirada continuava rodando no telão até alguém recarregar. */
-        const noAr = new Set(lista.map((f) => f.id));
-        const sobraram = fotos.filter((f) => noAr.has(f.id));
-        if (sobraram.length !== fotos.length) {
-          fotos = sobraram;
-          [...vistas].forEach((id) => { if (!noAr.has(id)) vistas.delete(id); });
-          if (furaFila && !noAr.has(furaFila.id)) furaFila = null;
-          if (fixada && !noAr.has(fixada)) fixada = null;
-          if (posicao > fotos.length) posicao = 0;
-          avancar();
-        }
-
-        if ((dados.total || 0) !== quantidade) atualizarConta(dados.total || 0);
-
-        if (dados.comando && dados.comando.em > ultimoComando) {
-          ultimoComando = dados.comando.em;
-          obedecer(dados.comando);
-        }
-      } catch (_) {
-        el.aviso.classList.add('no-ar');
+      if (dados.ajustes) {
+        const ordemAntiga = ajustes.ordem;
+        ajustes = { ...ajustes, ...dados.ajustes };
+        if (ajustes.ordem !== ordemAntiga) { ordenar(); posicao = 0; }
       }
-    }, 2000);
+
+      const lista = dados.fotos || [];
+
+      lista.slice().reverse().forEach((f) => {
+        if (!vistas.has(f.id)) chegou(f);
+      });
+
+      /* O painel esconde fotos, então a busca também tira: sem isto uma
+         foto retirada continuava rodando no telão até alguém recarregar. */
+      const noAr = new Set(lista.map((f) => f.id));
+      const sobraram = fotos.filter((f) => noAr.has(f.id));
+      if (sobraram.length !== fotos.length) {
+        fotos = sobraram;
+        [...vistas].forEach((id) => { if (!noAr.has(id)) vistas.delete(id); });
+        if (furaFila && !noAr.has(furaFila.id)) furaFila = null;
+        if (fixada && !noAr.has(fixada)) fixada = null;
+        if (posicao > fotos.length) posicao = 0;
+        avancar();
+      }
+
+      if ((dados.total || 0) !== quantidade) atualizarConta(dados.total || 0);
+
+      if (dados.comando && dados.comando.em > ultimoComando) {
+        ultimoComando = dados.comando.em;
+        obedecer(dados.comando);
+      }
+    } catch (_) {
+      falhou();
+    }
+  }
+
+  /** demonstracao na web: sem conexao aberta, pergunta de dois em dois */
+  function ligarBusca() {
+    setInterval(sincronizarAgora, 2000);
   }
 
   // ---------------------------------------------------------------- poeira
@@ -418,6 +501,8 @@
 
     if (typeof io === 'function') ligarSocket();
     else ligarBusca();
+
+    ligarPonto();
 
     avancar();
 

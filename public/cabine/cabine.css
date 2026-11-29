@@ -316,16 +316,6 @@ body::before {
 
 
 
-
-
-
-  font-family: var(--placa);
-  font-size: 12px;
-  letter-spacing: 0.02em;
-}
-
-
-
 .acoes-camera {
   display: grid;
   place-items: center;

@@ -304,25 +304,11 @@ body::before {
   background: var(--natal);
 }
 
-
-
-
-
-
-  font-family: var(--placa);
-  font-size: 12px;
-  letter-spacing: 0.02em;
-}
-
-
-
 .acoes-camera {
   display: grid;
   place-items: center;
   padding: 8px 20px 2px;
 }
-
-
 
 .disparo {
   width: 72px; height: 72px;

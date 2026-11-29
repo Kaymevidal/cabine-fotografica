@@ -36,6 +36,10 @@ if (!globalThis[chave]) {
       mostrarRecem: true,
     },
     comando: null,
+    presencas: {},
+    // para medir de fora quantas copias da funcao a Vercel esta girando
+    instancia: crypto.randomUUID().slice(0, 8),
+    desde: Date.now(),
   };
 }
 const estado = globalThis[chave];
@@ -56,6 +60,47 @@ function corpoDe(req) {
   const c = req.body;
   if (!c) return {};
   return typeof c === 'string' ? JSON.parse(c) : c;
+}
+
+/* ------------------------------------------------------ presenca das telas
+   O painel mostra ao dono se o telao esta de pe. Cada tela bate ponto e o
+   painel conta quem bateu nos ultimos quinze segundos. */
+const VALIDADE_PRESENCA = 15000;
+
+function telasVivas() {
+  const corte = Date.now() - VALIDADE_PRESENCA;
+  let n = 0;
+  for (const id of Object.keys(estado.presencas)) {
+    const ponto = estado.presencas[id];
+    if (ponto.em < corte) delete estado.presencas[id];
+    else if (ponto.tela === 'totem') n += 1;
+  }
+  return n;
+}
+
+function presenca(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  const { id, tela } = corpoDe(req);
+  if (id) estado.presencas[String(id)] = { tela: tela || 'desconhecida', em: Date.now() };
+  return res.status(200).json({ ok: true, telas: telasVivas() });
+}
+
+/* Diagnostico honesto desta demonstracao: nesta copia da funcao, ha quanto
+   tempo ela existe, quantas fotos ela tem e se existe armazenamento de
+   verdade ligado. Duas chamadas seguidas com "instancia" diferente provam
+   que a Vercel esta girando copias e que por isso as fotos parecem sumir. */
+function diag(_req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(200).json({
+    instancia: estado.instancia,
+    viva_ha_segundos: Math.round((Date.now() - estado.desde) / 1000),
+    fotos_nesta_copia: estado.fotos.length,
+    telas: telasVivas(),
+    armazenamento: process.env.BLOB_READ_WRITE_TOKEN ? 'blob' : 'memoria',
+    aviso: process.env.BLOB_READ_WRITE_TOKEN
+      ? null
+      : 'Sem armazenamento ligado: as fotos vivem na memoria da funcao e somem quando ela e reciclada. O sistema instalado no totem usa SQLite em disco.',
+  });
 }
 
 /* ------------------------------------------------------------------ rotas */
@@ -149,11 +194,17 @@ function painel(req, res, sub) {
 
   if (sub === 'fotos' && req.method === 'GET') {
     const lista = estado.fotos.map(leve);
-    return res.status(200).json({ total: lista.filter((f) => !f.oculta).length, fotos: lista });
+    return res.status(200).json({
+      total: lista.filter((f) => !f.oculta).length,
+      fotos: lista,
+      telas: telasVivas(),
+    });
   }
 
   if (sub === 'ajustes' && req.method === 'GET') {
-    return res.status(200).json({ ok: true, ajustes: estado.ajustes, nomeCasa: NOME_CASA });
+    return res.status(200).json({
+      ok: true, ajustes: estado.ajustes, nomeCasa: NOME_CASA, telas: telasVivas(),
+    });
   }
 
   if (sub === 'ajustes' && req.method === 'PUT') {
@@ -162,6 +213,31 @@ function painel(req, res, sub) {
       if (novos[k] !== undefined) estado.ajustes[k] = novos[k];
     });
     return res.status(200).json({ ok: true, ajustes: estado.ajustes });
+  }
+
+  /* Salvar: o painel manda num pedido so tudo o que a pessoa mexeu, e o
+     telao sincroniza de uma vez em vez de piscar a cada clique. */
+  if (sub === 'aplicar' && req.method === 'POST') {
+    const { ajustes: novos, ocultar = [], devolver = [] } = corpoDe(req);
+    let tirou = 0;
+    let voltou = 0;
+
+    estado.fotos.forEach((f) => {
+      if (devolver.includes(f.id) && f.oculta) { f.oculta = false; voltou += 1; }
+      if (ocultar.includes(f.id) && !f.oculta) { f.oculta = true; tirou += 1; }
+    });
+
+    const mexeuAjustes = Boolean(novos && Object.keys(novos).length);
+    if (mexeuAjustes) {
+      Object.keys(estado.ajustes).forEach((k) => {
+        if (novos[k] !== undefined) estado.ajustes[k] = novos[k];
+      });
+    }
+
+    estado.comando = { acao: 'sincronizar', em: Date.now() };
+    return res.status(200).json({
+      ok: true, ajustes: estado.ajustes, tirou, voltou, telas: telasVivas(),
+    });
   }
 
   if (sub === 'fotos/lote' && req.method === 'POST') {
@@ -234,6 +310,8 @@ module.exports = async (req, res) => {
   const rota = (req.query && req.query.rota) || 'fotos';
   try {
     if (rota === 'config') return await config(req, res);
+    if (rota === 'presenca') return presenca(req, res);
+    if (rota === 'diag') return diag(req, res);
     if (rota === 'painel') {
       const sub = String((req.query && req.query.sub) || '').replace(/^\/+/, '');
       return painel(req, res, sub);

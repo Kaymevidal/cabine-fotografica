@@ -92,8 +92,34 @@ function exigirSenha(req, res, next) {
   next();
 }
 
+// ------------------------------------------------------ presenca das telas
+/* O painel precisa dizer ao dono se o telao esta realmente rodando.
+   O socket so avisa no instante em que alguem conecta ou cai: um painel
+   aberto depois do totem, ou a demonstracao na web que nao tem socket,
+   ficavam com "sem telao" para sempre, como se tudo estivesse fora do ar.
+   Agora cada tela bate ponto por HTTP e o painel conta quem bateu nos
+   ultimos quinze segundos. Vale no servidor da casa e vale na web. */
+const VALIDADE_PRESENCA = 15000;
+const presencas = new Map();
+
+function telasVivas() {
+  const corte = Date.now() - VALIDADE_PRESENCA;
+  let n = 0;
+  for (const [id, ponto] of presencas) {
+    if (ponto.em < corte) presencas.delete(id);
+    else if (ponto.tela === "totem") n += 1;
+  }
+  return n;
+}
+
+app.post('/api/presenca', (req, res) => {
+  const { id, tela } = req.body || {};
+  if (id) presencas.set(String(id), { tela: tela || 'desconhecida', em: Date.now() });
+  res.json({ ok: true, telas: telasVivas() });
+});
+
 app.get('/api/painel/fotos', exigirSenha, (_req, res) => {
-  res.json({ total: storage.total(), fotos: storage.listarTudo() });
+  res.json({ total: storage.total(), fotos: storage.listarTudo(), telas: telasVivas() });
 });
 
 // o painel tira do telão, não apaga: o arquivo e o consentimento continuam
@@ -108,7 +134,12 @@ app.delete('/api/painel/fotos/:id', exigirSenha, (req, res) => {
 
 // ------------------------------------------------------- ajustes do slide
 app.get('/api/painel/ajustes', exigirSenha, (_req, res) => {
-  res.json({ ok: true, ajustes: storage.ajustes(), nomeCasa: config.NOME_CASA });
+  res.json({
+    ok: true,
+    ajustes: storage.ajustes(),
+    nomeCasa: config.NOME_CASA,
+    telas: telasVivas(),
+  });
 });
 
 app.put('/api/painel/ajustes', exigirSenha, (req, res) => {
@@ -116,6 +147,35 @@ app.put('/api/painel/ajustes', exigirSenha, (req, res) => {
   io.emit('ajustes:mudou', ajustes);          // o telão obedece na hora
   console.log('[painel] ajustes:', JSON.stringify(ajustes));
   res.json({ ok: true, ajustes });
+});
+
+/* ------------------------------------------------------------- salvar
+   O painel junta tudo o que a pessoa mexeu — fotos tiradas, fotos
+   devolvidas, transicao, tempo, ordem — e manda num pedido so quando ela
+   clica em Salvar. Antes cada clique ia direto para o telao, que piscava
+   no meio do evento a cada ajuste. Agora o telao recebe o pacote inteiro
+   de uma vez e sincroniza. */
+app.post('/api/painel/aplicar', exigirSenha, (req, res) => {
+  const { ajustes: novos, ocultar = [], devolver = [] } = req.body || {};
+  const voltou = [];
+  const tirou = [];
+
+  for (const id of devolver) if (storage.reexibir(id)) voltou.push(id);
+  for (const id of ocultar) if (storage.ocultar(id)) tirou.push(id);
+
+  const mexeuAjustes = Boolean(novos && Object.keys(novos).length);
+  const ajustes = mexeuAjustes ? storage.guardarAjustes(novos) : storage.ajustes();
+
+  if (voltou.length) io.emit('fotos:devolvidas', { ids: voltou });
+  tirou.forEach((id) => io.emit('foto:removida', { id }));
+  if (mexeuAjustes) io.emit('ajustes:mudou', ajustes);
+  io.emit('telao:comando', { acao: 'sincronizar' });
+
+  console.log('[painel] salvou: ' + tirou.length + ' fora do telao, '
+    + voltou.length + ' de volta' + (mexeuAjustes ? ', ajustes novos' : ''));
+  res.json({
+    ok: true, ajustes, tirou: tirou.length, voltou: voltou.length, telas: telasVivas(),
+  });
 });
 
 // ------------------------------------------------- esconder/devolver em lote
@@ -177,7 +237,8 @@ app.get('/api/painel/resumo', exigirSenha, (_req, res) => {
 });
 
 // ------------------------------------------------- controle do telão ao vivo
-const ACOES = ['pausar', 'seguir', 'pular', 'mostrarCodigo', 'fecharCodigo', 'recarregar'];
+const ACOES = ['pausar', 'seguir', 'pular', 'mostrarCodigo', 'fecharCodigo',
+  'recarregar', 'sincronizar'];
 app.post('/api/painel/telao', exigirSenha, (req, res) => {
   const { acao, id } = req.body || {};
   if (acao === 'fixar') {
@@ -192,24 +253,14 @@ app.post('/api/painel/telao', exigirSenha, (req, res) => {
 });
 
 // ------------------------------------------------------------------- socket
-// quantas telas estão mostrando o slide agora — o painel avisa o dono
-let telasLigadas = 0;
-
+/* A contagem de telas nao vem mais daqui. Conectar e cair sao dois
+   instantes; o que o dono precisa saber e se o telao esta de pe agora.
+   Quem responde isso e o ponto batido em /api/presenca, que o totem manda
+   de cinco em cinco segundos tenha socket ou nao. */
 io.on('connection', (socket) => {
   const tela = socket.handshake.query.tela || 'desconhecida';
-  if (tela === 'totem') {
-    telasLigadas += 1;
-    io.emit('telas:mudou', telasLigadas);
-  }
   console.log(`[socket] ${tela} conectou (${io.engine.clientsCount} online)`);
-
-  socket.emit('telas:mudou', telasLigadas);
-
   socket.on('disconnect', () => {
-    if (tela === 'totem') {
-      telasLigadas = Math.max(0, telasLigadas - 1);
-      io.emit('telas:mudou', telasLigadas);
-    }
     console.log(`[socket] ${tela} saiu (${io.engine.clientsCount} online)`);
   });
 });
