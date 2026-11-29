@@ -266,7 +266,12 @@
       avancar();
     });
 
-    socket.on('telao:comando', ({ acao, id }) => {
+    socket.on('telao:comando', obedecer);
+  }
+
+  /** os comandos do painel, venham pelo socket ou pela busca */
+  function obedecer({ acao, id }) {
+    {
       if (acao === 'pausar') {
         pausado = true;
         clearTimeout(timerSlide);
@@ -295,19 +300,35 @@
       } else if (acao === 'recarregar') {
         location.reload();
       }
-    });
+    }
   }
 
-  /** demonstração na web: sem conexão aberta, então pergunta de dois em dois */
+  /* Demonstração na web: sem conexão aberta, então pergunta de dois em dois.
+     O que o socket empurraria — foto nova, ajuste trocado, comando do painel —
+     vem pendurado na mesma resposta. */
   function ligarBusca() {
+    let ultimoComando = 0;
+
     setInterval(async () => {
       try {
         const dados = await (await fetch('/api/fotos', { cache: 'no-store' })).json();
         el.aviso.classList.remove('no-ar');
+
+        if (dados.ajustes) {
+          const ordemAntiga = ajustes.ordem;
+          ajustes = { ...ajustes, ...dados.ajustes };
+          if (ajustes.ordem !== ordemAntiga) { ordenar(); posicao = 0; }
+        }
+
         (dados.fotos || []).slice().reverse().forEach((f) => {
           if (!vistas.has(f.id)) chegou(f);
         });
         if ((dados.total || 0) !== quantidade) atualizarConta(dados.total || 0);
+
+        if (dados.comando && dados.comando.em > ultimoComando) {
+          ultimoComando = dados.comando.em;
+          obedecer(dados.comando);
+        }
       } catch (_) {
         el.aviso.classList.add('no-ar');
       }
