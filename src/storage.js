@@ -35,7 +35,8 @@ function abrir() {
       oculta        INTEGER NOT NULL DEFAULT 0,
       consentiu     INTEGER NOT NULL DEFAULT 0,
       consentida_em TEXT,
-      versao_termo  TEXT
+      versao_termo  TEXT,
+      publicar      INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS idx_fotos_ordem ON fotos (oculta, criada_em);
 
@@ -44,6 +45,12 @@ function abrir() {
       valor TEXT NOT NULL
     );
   `);
+
+  // banco de uma versão anterior ganha a coluna nova sem perder registro
+  const colunas = bd.prepare('PRAGMA table_info(fotos)').all().map((c) => c.name);
+  if (!colunas.includes('publicar')) {
+    bd.exec('ALTER TABLE fotos ADD COLUMN publicar INTEGER NOT NULL DEFAULT 0');
+  }
 
   importarIndiceAntigo();
   return bd;
@@ -87,13 +94,17 @@ const paraFora = (linha) => ({
 function listar() {
   return bd.prepare(
     'SELECT * FROM fotos WHERE oculta = 0 ORDER BY criada_em DESC'
-  ).all().map(paraFora);
+  ).all().map((l) => ({ ...paraFora(l), publicar: Boolean(l.publicar) }));
 }
 
 /** o acervo inteiro para o painel, com a marca de quem está fora do telão */
 function listarTudo() {
   return bd.prepare('SELECT * FROM fotos ORDER BY criada_em DESC').all()
-    .map((l) => ({ ...paraFora(l), oculta: Boolean(l.oculta) }));
+    .map((l) => ({
+      ...paraFora(l),
+      oculta: Boolean(l.oculta),
+      publicar: Boolean(l.publicar),
+    }));
 }
 
 function total() {
@@ -103,7 +114,11 @@ function total() {
 /**
  * Grava a foto do celular.
  * @param {string} dataUrl  data:image/jpeg;base64,...
- * @param {object} extras   { efeito, consentiu, versaoTermo }
+ * @param {object} extras   { efeito, consentiu, publicar, versaoTermo }
+ *
+ * São duas decisões separadas: `consentiu` é o termo de privacidade, sem o
+ * qual a foto não entra; `publicar` é a autorização para a casa usar a
+ * imagem no Instagram, que a pessoa pode recusar e ainda assim participar.
  */
 function salvarFoto(dataUrl, extras = {}) {
   const casa = /^data:image\/(jpeg|jpg|png);base64,(.+)$/i.exec(String(dataUrl || '').trim());
@@ -113,9 +128,9 @@ function salvarFoto(dataUrl, extras = {}) {
     throw erro;
   }
 
-  // sem autorização de imagem a foto não entra
+  // sem aceitar o termo a foto não entra; publicar é decisão à parte
   if (!extras.consentiu) {
-    const erro = new Error('Falta a autorização de uso de imagem.');
+    const erro = new Error('Falta o aceite do termo.');
     erro.status = 403;
     throw erro;
   }
@@ -141,12 +156,20 @@ function salvarFoto(dataUrl, extras = {}) {
 
   const criadaEm = new Date().toISOString();
   bd.prepare(`
-    INSERT INTO fotos (id, arquivo, efeito, criada_em, oculta, consentiu, consentida_em, versao_termo)
-    VALUES (?, ?, ?, ?, 0, 1, ?, ?)
-  `).run(id, arquivo, String(extras.efeito || 'classico').slice(0, 40), criadaEm,
-         criadaEm, String(extras.versaoTermo || config.VERSAO_TERMO));
+    INSERT INTO fotos (id, arquivo, efeito, criada_em, oculta, consentiu, consentida_em, versao_termo, publicar)
+    VALUES (?, ?, ?, ?, 0, 1, ?, ?, ?)
+  `).run(id, arquivo, String(extras.efeito || 'natural').slice(0, 40), criadaEm,
+         criadaEm, String(extras.versaoTermo || config.VERSAO_TERMO),
+         extras.publicar ? 1 : 0);
 
-  return { id, arquivo, efeito: extras.efeito, criadaEm, url: `/fotos/${arquivo}` };
+  return {
+    id,
+    arquivo,
+    efeito: extras.efeito,
+    criadaEm,
+    publicar: Boolean(extras.publicar),
+    url: `/fotos/${arquivo}`,
+  };
 }
 
 /** o painel esconde a foto do telão; o arquivo e o registro continuam */
@@ -166,7 +189,8 @@ function reexibir(id) {
    ----------------------------------------------------------------------- */
 
 const AJUSTES_PADRAO = {
-  transicao: 'fade',        // fade | corte | deslizar | empurrar | zoom
+  // fade | corte | deslizar | empurrar | zoom | cortina | cartao | estouro | subir
+  transicao: 'fade',
   segundosPorFoto: 6,
   ordem: 'recentes',        // recentes | antigas | aleatoria
   segundosCortina: 25,      // quanto tempo o QR fica na tela
@@ -207,7 +231,7 @@ function caminhoDe(id) {
 /** o que a casa precisa guardar como registro: quem autorizou e quando */
 function consentimentos() {
   return bd.prepare(`
-    SELECT id, arquivo, criada_em, consentiu, consentida_em, versao_termo, oculta
+    SELECT id, arquivo, criada_em, consentiu, consentida_em, versao_termo, oculta, publicar
     FROM fotos ORDER BY criada_em DESC
   `).all();
 }

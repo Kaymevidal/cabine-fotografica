@@ -117,6 +117,49 @@
      junto com a cabeça. É só isso aqui embaixo.
      ========================================================================= */
 
+  /* =========================================================================
+     Movimento
+
+     O enfeite colado na cabeça é o que denuncia adesivo. Peça de verdade tem
+     massa: fica para trás quando a cabeça anda e passa um pouco do ponto
+     quando ela para. Uma mola por peça resolve isso — guarda a posição que
+     a peça "acha" que tem e corre atrás da real.
+     ========================================================================= */
+
+  const MOLAS = new Map();
+
+  function mola(chave, alvoX, alvoY, rigidez = 0.13, atrito = 0.76) {
+    let m = MOLAS.get(chave);
+    if (!m) {
+      m = { x: alvoX, y: alvoY, vx: 0, vy: 0 };
+      MOLAS.set(chave, m);
+      return m;
+    }
+    // longe demais quer dizer outra pessoa no mesmo índice: teleporta
+    if (Math.hypot(alvoX - m.x, alvoY - m.y) > 400) {
+      m.x = alvoX; m.y = alvoY; m.vx = 0; m.vy = 0;
+      return m;
+    }
+    m.vx = (m.vx + (alvoX - m.x) * rigidez) * atrito;
+    m.vy = (m.vy + (alvoY - m.y) * rigidez) * atrito;
+    m.x += m.vx;
+    m.y += m.vy;
+    return m;
+  }
+
+  /** o atraso da peça, já convertido para o espaço girado da cabeça */
+  function atrasoLocal(chave, m, pontoX, pontoY, forca = 1) {
+    const seg = mola(chave, pontoX, pontoY);
+    const dx = (pontoX - seg.x) * forca;
+    const dy = (pontoY - seg.y) * forca;
+    const cos = Math.cos(-m.giro);
+    const sen = Math.sin(-m.giro);
+    return {
+      x: (dx * cos - dy * sen) / (m.encolhe || 1),
+      y: dx * sen + dy * cos,
+    };
+  }
+
   /** passa uma curva macia por uma lista de pontos */
   function curvaSuave(ctx, pts, fechar = true) {
     if (pts.length < 3) return;
@@ -216,12 +259,161 @@
     ctx.restore();
   }
 
+
+  /* =========================================================================
+     Efeitos de quadro com movimento
+     ========================================================================= */
+
+  /** fitas de confete caindo e girando, cada uma no seu tempo */
+  function confete(ctx, l, a, t) {
+    const cores = [VERMELHO, DOURADO, VERDE, '#f2f2f2', '#4aa3df'];
+    const quantas = 46;
+    const lado = Math.min(l, a);
+    ctx.save();
+    for (let i = 0; i < quantas; i += 1) {
+      const semX = aleatorio(i * 7 + 13);
+      const queda = 0.055 + aleatorio(i + 3) * 0.075;
+      const larg = lado * (0.012 + aleatorio(i + 41) * 0.014);
+      const comp = larg * (2.2 + aleatorio(i + 77) * 1.8);
+
+      const x = (semX * l + Math.sin(t / 900 + i * 1.7) * l * 0.05 + l) % l;
+      const y = ((t * queda) / 10 + semX * a * 1.7) % (a + comp * 2) - comp;
+
+      // a fita gira em torno do próprio eixo: às vezes de perfil, some
+      const giro = t / (380 + aleatorio(i + 5) * 340) + i;
+      const perfil = Math.cos(giro);
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.sin(t / 1600 + i) * 0.5);
+      ctx.scale(1, Math.max(0.1, Math.abs(perfil)));
+      ctx.globalAlpha = 0.55 + Math.abs(perfil) * 0.45;
+      ctx.fillStyle = cores[i % cores.length];
+      ctx.fillRect(-larg / 2, -comp / 2, larg, comp);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  /** cordão de luzes atravessando o alto, balançando devagar */
+  function cordaoDeLuzes(ctx, l, a, t) {
+    const cores = [VERMELHO, DOURADO, VERDE, '#4aa3df', '#f2f2f2'];
+    const quantas = 9;
+    const bulbo = Math.min(l, a) / 34;
+    const balanco = Math.sin(t / 1400) * a * 0.012;
+    const altura = a * 0.08 + balanco;
+    const barriga = a * 0.075;
+
+    const curva = (p) => ({
+      x: p * l,
+      y: altura + Math.sin(p * Math.PI) * barriga,
+    });
+
+    ctx.save();
+    // o fio
+    ctx.strokeStyle = 'rgba(28,24,20,0.72)';
+    ctx.lineWidth = Math.max(1.6, bulbo * 0.14);
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i += 1) {
+      const p = curva(i / 40);
+      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+
+    // os bulbos, cada um piscando no seu ritmo
+    for (let i = 0; i < quantas; i += 1) {
+      const p = curva((i + 0.5) / quantas);
+      const cor = cores[i % cores.length];
+      const brilho = 0.45 + 0.55 * Math.abs(Math.sin(t / 620 + i * 0.9));
+
+      ctx.save();
+      ctx.translate(p.x, p.y + bulbo * 0.5);
+      ctx.rotate(Math.sin(t / 1400 + i * 0.3) * 0.18);
+
+      // o soquete
+      ctx.fillStyle = '#2a2420';
+      ctx.fillRect(-bulbo * 0.22, -bulbo * 0.5, bulbo * 0.44, bulbo * 0.55);
+
+      // o halo
+      const halo = ctx.createRadialGradient(0, bulbo * 0.5, 0, 0, bulbo * 0.5, bulbo * 2.6);
+      halo.addColorStop(0, cor);
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = brilho * 0.5;
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, bulbo * 0.5, bulbo * 2.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // o vidro
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = cor;
+      ctx.beginPath();
+      ctx.ellipse(0, bulbo * 0.62, bulbo * 0.42, bulbo * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = brilho;
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.beginPath();
+      ctx.ellipse(-bulbo * 0.14, bulbo * 0.46, bulbo * 0.14, bulbo * 0.2, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  /** nevasca com profundidade: três camadas em velocidades diferentes */
+  function nevascaFunda(ctx, l, a, t) {
+    const camadas = [
+      { n: 60, vel: 0.030, r: 0.9, alpha: 0.4, desvio: 0.02 },
+      { n: 42, vel: 0.055, r: 1.6, alpha: 0.65, desvio: 0.035 },
+      { n: 20, vel: 0.095, r: 2.9, alpha: 0.9, desvio: 0.05 },
+    ];
+    const base = Math.min(l, a) / 300;
+    ctx.save();
+    camadas.forEach((c, k) => {
+      ctx.fillStyle = BRANCO;
+      for (let i = 0; i < c.n; i += 1) {
+        const semente = i * 3 + k * 211 + 17;
+        const semX = aleatorio(semente);
+        const x = ((semX * l) + Math.sin(t / (1300 - k * 260) + i) * l * c.desvio + l) % l;
+        const y = (((t * c.vel) / 10) + aleatorio(semente + 91) * a) % (a + 30) - 15;
+        const r = c.r * base * (0.7 + aleatorio(semente + 7) * 0.7);
+        ctx.globalAlpha = c.alpha * (0.6 + aleatorio(semente + 31) * 0.4);
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+    ctx.restore();
+  }
+
+  /** faíscas saindo do contorno do rosto, como quem acabou de acender */
+  function faiscasNoRosto(ctx, m, t, indice) {
+    const raio = m.larguraRosto * 0.78;
+    const quantas = 16;
+    ctx.save();
+    ctx.translate(m.centro.x, m.centro.y + m.alturaRosto * 0.08);
+    for (let i = 0; i < quantas; i += 1) {
+      const semente = i * 5 + indice * 101 + 3;
+      const ciclo = (t / (1500 + aleatorio(semente) * 900) + aleatorio(semente + 9)) % 1;
+      const ang = aleatorio(semente + 2) * Math.PI * 2 + t / 7000;
+      const dist = raio * (0.85 + ciclo * 0.55);
+      const x = Math.cos(ang) * dist;
+      const y = Math.sin(ang) * dist * 1.08;
+      // nasce, brilha e apaga dentro do ciclo
+      const vida = Math.sin(ciclo * Math.PI);
+      if (vida <= 0.02) continue;
+      const r = (m.larguraRosto / 26) * (0.5 + aleatorio(semente + 13) * 0.8) * vida;
+      estrela(ctx, x, y, r, i % 3 === 0 ? BRANCO : DOURADO, vida * 0.95);
+    }
+    ctx.restore();
+  }
+
   /* =========================================================================
      Peças que seguem o rosto
      ========================================================================= */
 
   /** gorro de Papai Noel apoiado na testa, inclinando junto com a cabeça */
-  function gorroNatal(ctx, m) {
+  function gorroNatal(ctx, m, t = 0, indice = 0) {
     const largura = m.larguraRosto * 1.2;
     const aba = largura * 0.135;
     const altura = largura * 0.82;
@@ -301,9 +493,30 @@
       ctx.fill();
 
       // o pompom
-      const pomX = pontaX * 0.95;
-      const pomY = -altura * 0.74;
+      /* O pompom pendura na ponta: fica para trás quando a cabeça vira e
+         balança sozinho quando ela para. O limite evita que ele descole do
+         gorro num movimento brusco. */
+      const atraso = atrasoLocal(`pompom${indice}`, m, m.topo.x, m.topo.y, 1.6);
+      const limite = aba * 2.2;
+      const balanco = Math.sin(t / 820 + indice) * aba * 0.1;
+      const pomX = pontaX * 0.95
+        + Math.max(-limite, Math.min(limite, atraso.x)) + balanco;
+      const pomY = -altura * 0.74
+        + Math.max(-limite * 0.6, Math.min(limite * 0.6, atraso.y))
+        + Math.abs(balanco) * 0.35;
       const pomR = aba * 1.25;
+      // o laço que prende o pompom à ponta, para o balanço ter de onde vir
+      ctx.strokeStyle = VERMELHO_FUNDO;
+      ctx.lineWidth = aba * 0.3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pontaX * 0.88, -altura * 0.86);
+      ctx.quadraticCurveTo(
+        (pontaX * 0.88 + pomX) / 2, (-altura * 0.86 + pomY) / 2 + aba * 0.3,
+        pomX, pomY
+      );
+      ctx.stroke();
+
       comSombra(ctx, { desfoque: largura * 0.06, dy: largura * 0.022 }, () => {
         ctx.fillStyle = BRANCO;
         ctx.beginPath();
@@ -761,6 +974,8 @@
     rena:      '<path d="M9.1 12.8 7.5 4.3M8.6 9.2 5.2 7.3M8.1 6.3 5.6 4.5"/><path d="M14.9 12.8l1.6-8.5M15.4 9.2l3.4-1.9M15.9 6.3l2.5-1.8"/><path d="M8.7 13.4c.9 3.3 2 5 3.3 5s2.4-1.7 3.3-5"/><circle cx="12" cy="17" r="1.7"/>',
     nino:      '<circle cx="12" cy="13.4" r="5.6"/><circle cx="6.4" cy="7.4" r="2.5"/><circle cx="17.6" cy="7.4" r="2.5"/><circle cx="12" cy="14.2" r="1.3"/>',
     oculos:    '<rect x="3.6" y="8.4" width="16.8" height="7.6" rx="3.2"/><path d="M1.5 12.2h2.1M20.4 12.2h2.1"/>',
+    confete:   '<path d="M5.4 3.6 7 7.4M11.4 3.2l.6 4M17.8 4.2l-1.4 3.6"/><path d="M4.2 11.4 6 15.6M12 11l.4 4.6M19.4 11.8 17.6 16"/><path d="M7.4 19.2l1-2.4M14.8 19.6l1.2-2.6"/>',
+    faisca:    '<path d="m12 2.6 1.5 4.3 4.3 1.5-4.3 1.5L12 14.2l-1.5-4.3L6.2 8.4l4.3-1.5z"/><path d="m18.6 14.2.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/><path d="m5.4 13.4.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6z"/>',
     classico:  '<rect x="3.8" y="3.8" width="16.4" height="16.4"/><rect x="7.2" y="7.2" width="9.6" height="9.6"/>',
     listras:   '<path d="M3.4 16.2 9.6 7.8M8.6 16.2l6.2-8.4M13.8 16.2 20 7.8"/>',
     nevasca:   '<path d="M12 3.4v17.2M4.6 7.8l14.8 8.4M19.4 7.8 4.6 16.2"/><path d="M9.4 5.2 12 7.4l2.6-2.2M9.4 18.8 12 16.6l2.6 2.2"/>',
@@ -791,9 +1006,9 @@
       rosto: true,
       filtro: 'saturate(1.08) contrast(1.04)',
       desenhar() {},
-      porRosto(ctx, m) {
+      porRosto(ctx, m, t, indice) {
         barbaNatal(ctx, m);
-        gorroNatal(ctx, m);
+        gorroNatal(ctx, m, t, indice);
       },
     },
     {
@@ -802,7 +1017,7 @@
       rosto: true,
       filtro: 'saturate(1.08) contrast(1.04)',
       desenhar() {},
-      porRosto(ctx, m) { gorroNatal(ctx, m); },
+      porRosto(ctx, m, t, indice) { gorroNatal(ctx, m, t, indice); },
     },
     {
       id: 'rena',
@@ -842,6 +1057,25 @@
       porRosto(ctx, m) { oculosNeve(ctx, m); },
     },
     {
+      id: 'confete',
+      nome: 'Confete',
+      filtro: 'saturate(1.14) contrast(1.04)',
+      desenhar(ctx, l, a, t) {
+        confete(ctx, l, a, t);
+        vinheta(ctx, l, a, 0.2);
+      },
+    },
+    {
+      id: 'faisca',
+      nome: 'Faísca',
+      rosto: true,
+      filtro: 'saturate(1.06) contrast(1.08) brightness(0.98)',
+      desenhar(ctx, l, a) {
+        vinheta(ctx, l, a, 0.42);
+      },
+      porRosto(ctx, m, t, indice) { faiscasNoRosto(ctx, m, t, indice); },
+    },
+    {
       id: 'classico',
       nome: 'Clássico',
       filtro: 'saturate(1.12) contrast(1.06)',
@@ -872,13 +1106,13 @@
       nome: 'Nevasca',
       filtro: 'saturate(0.92) brightness(1.06) contrast(1.04) hue-rotate(-8deg)',
       desenhar(ctx, l, a, t) {
-        neve(ctx, l, a, t, 130);
         const g = ctx.createLinearGradient(0, 0, 0, a);
-        g.addColorStop(0, 'rgba(180, 214, 255, 0.22)');
-        g.addColorStop(1, 'rgba(255,255,255,0.05)');
+        g.addColorStop(0, 'rgba(180, 214, 255, 0.24)');
+        g.addColorStop(1, 'rgba(255,255,255,0.04)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, l, a);
-        vinheta(ctx, l, a, 0.35);
+        nevascaFunda(ctx, l, a, t);
+        vinheta(ctx, l, a, 0.34);
       },
     },
     {
@@ -887,7 +1121,8 @@
       filtro: 'saturate(1.2) contrast(1.08) brightness(1.02)',
       desenhar(ctx, l, a, t) {
         bokeh(ctx, l, a, t);
-        vinheta(ctx, l, a, 0.5);
+        vinheta(ctx, l, a, 0.46);
+        cordaoDeLuzes(ctx, l, a, t);
       },
     },
     {
@@ -943,96 +1178,6 @@
     },
   ];
 
-  /* Adesivos. Os emojis saíram: cada celular desenha o seu, e um emoji
-     colado numa foto impressa denuncia o sistema. Ficaram a palavra da casa,
-     composta, e três marcas desenhadas aqui mesmo. */
-  const ADESIVOS = [
-    { id: 'feliznatal', rotulo: 'FELIZ NATAL', tipo: 'texto' },
-    { id: 'hohoho', rotulo: 'HO HO HO', tipo: 'texto' },
-    { id: 'ano', rotulo: '2026', tipo: 'texto' },
-    { id: 'estrela', rotulo: 'Estrela', tipo: 'estrela' },
-    { id: 'floco', rotulo: 'Floco', tipo: 'floco' },
-    { id: 'gorro', rotulo: 'Gorro', tipo: 'gorro' },
-  ];
-
-  /** floco de neve geométrico, seis braços com as farpas */
-  function flocoDesenhado(ctx, r, cor) {
-    ctx.save();
-    ctx.strokeStyle = cor;
-    ctx.lineCap = 'round';
-    ctx.lineWidth = r * 0.14;
-    for (let i = 0; i < 6; i += 1) {
-      ctx.save();
-      ctx.rotate((Math.PI / 3) * i);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(0, -r);
-      ctx.moveTo(0, -r * 0.58);
-      ctx.lineTo(-r * 0.3, -r * 0.82);
-      ctx.moveTo(0, -r * 0.58);
-      ctx.lineTo(r * 0.3, -r * 0.82);
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
-  /** gorro em silhueta, a mesma linguagem das marcas da barra */
-  function gorroDesenhado(ctx, r) {
-    ctx.save();
-    ctx.fillStyle = VERMELHO;
-    ctx.beginPath();
-    ctx.moveTo(-r, r * 0.34);
-    ctx.quadraticCurveTo(-r * 0.74, -r * 0.92, r * 0.42, -r * 0.72);
-    ctx.quadraticCurveTo(r * 0.2, -r * 0.1, r, r * 0.34);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = BRANCO;
-    ctx.beginPath();
-    ctx.ellipse(0, r * 0.4, r * 1.06, r * 0.26, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(r * 0.46, -r * 0.74, r * 0.24, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function desenharAdesivo(ctx, adesivo, l, a) {
-    const { rotulo, tipo, x, y, escala, giro } = adesivo;
-    const base = Math.min(l, a);
-    ctx.save();
-    ctx.translate(x * l, y * a);
-    ctx.rotate(giro || 0);
-
-    if (tipo === 'texto') {
-      const tamanho = base * 0.085 * escala;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `400 ${tamanho}px "Alfa Slab One", Rockwell, Georgia, serif`;
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = tamanho / 4.5;
-      ctx.strokeStyle = BRANCO;
-      ctx.strokeText(rotulo, 0, 0);
-      ctx.fillStyle = VERMELHO;
-      ctx.fillText(rotulo, 0, 0);
-    } else if (tipo === 'floco') {
-      const r = base * 0.085 * escala;
-      ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.3)';
-      ctx.shadowBlur = r * 0.4;
-      flocoDesenhado(ctx, r * 1.2, 'rgba(230,242,255,0.95)');
-      ctx.restore();
-      flocoDesenhado(ctx, r, BRANCO);
-    } else if (tipo === 'estrela') {
-      const r = base * 0.085 * escala;
-      estrela(ctx, 0, 0, r, DOURADO, 1);
-    } else if (tipo === 'gorro') {
-      gorroDesenhado(ctx, base * 0.075 * escala);
-    }
-
-    ctx.restore();
-  }
-
   /** a marcação da casa, gravada na foto que vai para o story */
   function marcaDaCasa(ctx, l, a, perfil) {
     const altura = Math.max(26, Math.min(l, a) / 15);
@@ -1050,5 +1195,5 @@
     ctx.restore();
   }
 
-  window.Natal = { EFEITOS, ADESIVOS, desenharAdesivo, marcaDaCasa, marca };
+  window.Natal = { EFEITOS, marcaDaCasa, marca };
 })();

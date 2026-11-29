@@ -53,15 +53,8 @@
   <div class="controles">
     <div class="trilha" id="trilhaEfeitos"></div>
 
-    <div class="gaveta" id="gaveta">
-      <div class="trilha trilha-adesivos" id="trilhaAdesivos"></div>
-      <p class="dica-adesivo" id="dicaAdesivo">Arraste para mover. Dois dedos giram. Toque duas vezes para tirar.</p>
-    </div>
-
     <div class="acoes-camera">
-      <button class="botao-lado" id="btnAdesivos" aria-expanded="false">Adesivos</button>
       <button class="disparo" id="btnDisparo" aria-label="Tirar foto"><span></span></button>
-      <button class="botao-lado" id="btnLimparAdesivos">Limpar</button>
     </div>
   </div>
 </section>
@@ -112,32 +105,45 @@
 <!-- ====================== termo de uso de imagem ========================= -->
 <div class="termo" id="termo" role="dialog" aria-modal="true" aria-labelledby="termoTitulo">
   <div class="termo-caixa">
-    <h2 id="termoTitulo">Antes da foto: autorização de imagem</h2>
+    <h2 id="termoTitulo">Duas perguntas rápidas</h2>
 
     <p>
-      Esta cabine tira uma foto sua e usa ela de duas formas. Leia e decida:
+      Uma é obrigatória para a cabine funcionar. A outra é sua escolha e não
+      muda nada do resto.
     </p>
 
-    <ul class="termo-lista">
-      <li>A foto aparece no <strong>telão do totem</strong>, aqui dentro da loja, durante o evento.</li>
-      <li>A <strong id="termoCasa">Jess Burger</strong> pode publicar a foto no Instagram
-          <strong id="termoPerfil">@jessburgerbr</strong> e nos stories do perfil.</li>
-      <li>A foto fica guardada no computador da loja junto com a data.</li>
-      <li>Você pode pedir para tirar a foto do telão e apagar a qualquer momento: é só falar com alguém da equipe.</li>
-    </ul>
+    <div class="decisao">
+      <p class="decisao-tag">Obrigatório</p>
+      <label class="termo-aceite" for="aceite">
+        <input type="checkbox" id="aceite" />
+        <span>
+          <b>Minha foto pode aparecer no telão da loja</b> durante o evento, e fica
+          guardada no computador da casa com a data.
+        </span>
+      </label>
+      <ul class="termo-lista">
+        <li>Nada além da foto e da data é coletado.</li>
+        <li>Nenhum dado é vendido ou repassado a outra empresa.</li>
+        <li>Para tirar a foto do telão, fale com alguém da equipe.</li>
+      </ul>
+    </div>
 
-    <p>
-      Nada além da foto e da data é coletado. Nenhum dado seu é vendido ou
-      repassado para outra empresa.
-    </p>
-
-    <label class="termo-aceite" for="aceite">
-      <input type="checkbox" id="aceite" />
-      <span>Eu autorizo a exibição no telão e a publicação da minha foto no Instagram da casa.</span>
-    </label>
+    <div class="decisao">
+      <p class="decisao-tag opcional">Opcional</p>
+      <label class="termo-aceite" for="publicar">
+        <input type="checkbox" id="publicar" />
+        <span>
+          <b>A <span id="termoCasa">Jess Burger</span> pode publicar minha foto no
+          Instagram</b> <span id="termoPerfil">@jessburgerbr</span>, no perfil e nos stories.
+        </span>
+      </label>
+      <p class="decisao-nota">
+        Se você não marcar, a foto entra no telão do mesmo jeito e a casa não publica.
+      </p>
+    </div>
 
     <div class="termo-acoes">
-      <button class="botao" id="btnAutorizar" disabled>Autorizar e tirar a foto</button>
+      <button class="botao" id="btnAutorizar" disabled>Continuar</button>
       <button class="botao botao-secundario" id="btnRecusar">Agora não</button>
     </div>
 
@@ -148,7 +154,6 @@
   </div>
 </div>
 
-<script src="/socket.io/socket.io.js"></script>
 <script src="rosto.js"></script>
 <script src="efeitos.js"></script>
 <script src="cabine.js"></script>

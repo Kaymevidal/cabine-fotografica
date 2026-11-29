@@ -4,7 +4,7 @@
 (() => {
   'use strict';
 
-  const { EFEITOS, ADESIVOS, desenharAdesivo, marcaDaCasa, marca } = window.Natal;
+  const { EFEITOS, marcaDaCasa, marca } = window.Natal;
 
   // A foto sai no enquadramento que a câmera entrega, sem recorte nenhum.
   // Só limitamos o lado maior, para o arquivo não ficar gigante.
@@ -27,7 +27,6 @@
 
   const estado = {
     efeito: EFEITOS[0],
-    adesivos: [],
     fonte: null,
     camera: 'user',
     stream: null,
@@ -36,6 +35,7 @@
     dataUrl: null,
     enviando: false,
     consentiu: false,
+    publicar: false,
     versaoTermo: '',
     perfil: '@jessburgerbr',
     nomeEvento: 'Natal no Jess Burger',
@@ -49,6 +49,7 @@
   /* ----------------------------------------------------- termo de imagem */
   function abrirTermo() {
     el('aceite').checked = false;
+    el('publicar').checked = false;
     el('btnAutorizar').disabled = true;
     el('termo').classList.add('aberto');
   }
@@ -64,12 +65,14 @@
   el('btnAutorizar').addEventListener('click', () => {
     if (!el('aceite').checked) return;
     estado.consentiu = true;
+    estado.publicar = el('publicar').checked;   // decisão separada
     fecharTermo();
     comecar();
   });
 
   el('btnRecusar').addEventListener('click', () => {
     estado.consentiu = false;
+    estado.publicar = false;
     fecharTermo();
     mostrar('inicio');
   });
@@ -122,7 +125,6 @@
       });
     }
 
-    estado.adesivos.forEach((a) => desenharAdesivo(contexto, a, largura, altura));
     marcaDaCasa(contexto, largura, altura, estado.perfil);
   }
 
@@ -191,13 +193,6 @@
   }
   window.addEventListener('resize', ajustarTamanhoVisual);
 
-  /* a gaveta de adesivos começa fechada, para a foto ter a tela toda */
-  el('btnAdesivos').addEventListener('click', () => {
-    const gaveta = el('gaveta');
-    const abriu = gaveta.classList.toggle('aberta');
-    el('btnAdesivos').setAttribute('aria-expanded', String(abriu));
-  });
-
   /* ----------------------------------------------------------- câmera */
   async function abrirCamera(facing = 'user') {
     pararCamera();
@@ -254,7 +249,7 @@
     mostrar('erroCamera');
   }
 
-  /* --------------------------------------------------- efeitos e adesivos */
+  /* ---------------------------------------------------------- efeitos */
   function montarEfeitos() {
     const trilha = el('trilhaEfeitos');
     trilha.innerHTML = '';
@@ -272,100 +267,6 @@
     });
   }
 
-  function montarAdesivos() {
-    const trilha = el('trilhaAdesivos');
-    trilha.innerHTML = '';
-    ADESIVOS.forEach((adesivo) => {
-      const botao = document.createElement('button');
-      botao.className = `chip-adesivo${adesivo.tipo === 'texto' ? ' letra' : ''}`;
-      botao.textContent = adesivo.rotulo;
-      botao.addEventListener('click', () => {
-        estado.adesivos.push({ ...adesivo, x: 0.5, y: 0.32 + Math.random() * 0.12, escala: 1, giro: 0 });
-          });
-      trilha.appendChild(botao);
-    });
-    el('btnLimparAdesivos').addEventListener('click', () => { estado.adesivos = []; });
-  }
-
-  /* ------------------------------------------- arrastar e girar adesivos */
-  (function ligarToques() {
-    const ponteiros = new Map();
-    let alvo = null;
-    let inicio = null;
-    let ultimoToque = 0;
-
-    const paraPalco = (evento) => {
-      const caixa = palco.getBoundingClientRect();
-      return {
-        x: (evento.clientX - caixa.left) / caixa.width,
-        y: (evento.clientY - caixa.top) / caixa.height,
-      };
-    };
-
-    function adesivoEm(ponto) {
-      for (let i = estado.adesivos.length - 1; i >= 0; i -= 1) {
-        const a = estado.adesivos[i];
-        if (Math.hypot(a.x - ponto.x, (a.y - ponto.y) * 0.75) < 0.14 * a.escala) return a;
-      }
-      return null;
-    }
-
-    palco.addEventListener('pointerdown', (evento) => {
-      palco.setPointerCapture(evento.pointerId);
-      const ponto = paraPalco(evento);
-      ponteiros.set(evento.pointerId, ponto);
-
-      if (ponteiros.size === 1) {
-        const agora = Date.now();
-        const achado = adesivoEm(ponto);
-        if (achado && agora - ultimoToque < 320) {
-          estado.adesivos = estado.adesivos.filter((a) => a !== achado);
-          alvo = null;
-          ultimoToque = 0;
-          return;
-        }
-        ultimoToque = agora;
-        alvo = achado;
-      }
-
-      if (ponteiros.size === 2 && alvo) {
-        const [p1, p2] = [...ponteiros.values()];
-        inicio = {
-          distancia: Math.hypot(p1.x - p2.x, p1.y - p2.y) || 0.0001,
-          angulo: Math.atan2(p2.y - p1.y, p2.x - p1.x),
-          escala: alvo.escala,
-          giro: alvo.giro,
-        };
-      }
-    });
-
-    palco.addEventListener('pointermove', (evento) => {
-      if (!ponteiros.has(evento.pointerId)) return;
-      ponteiros.set(evento.pointerId, paraPalco(evento));
-      if (!alvo) return;
-
-      if (ponteiros.size === 1) {
-        const ponto = [...ponteiros.values()][0];
-        alvo.x = Math.min(0.97, Math.max(0.03, ponto.x));
-        alvo.y = Math.min(0.97, Math.max(0.03, ponto.y));
-      } else if (ponteiros.size === 2 && inicio) {
-        const [p1, p2] = [...ponteiros.values()];
-        const distancia = Math.hypot(p1.x - p2.x, p1.y - p2.y);
-        const angulo = Math.atan2(p2.y - p1.y, p2.x - p1.x);
-        alvo.escala = Math.min(3.2, Math.max(0.35, inicio.escala * (distancia / inicio.distancia)));
-        alvo.giro = inicio.giro + (angulo - inicio.angulo);
-      }
-    });
-
-    const soltar = (evento) => {
-      ponteiros.delete(evento.pointerId);
-      if (ponteiros.size === 0) { alvo = null; inicio = null; }
-    };
-    palco.addEventListener('pointerup', soltar);
-    palco.addEventListener('pointercancel', soltar);
-  })();
-
-  /* ---------------------------------------------------------- disparo */
   const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function disparar() {
@@ -429,6 +330,7 @@
           imagem: estado.dataUrl,
           efeito: estado.efeito.id,
           consentiu: estado.consentiu,
+          publicar: estado.publicar,
           versaoTermo: estado.versaoTermo,
         }),
       });
@@ -467,6 +369,10 @@
 
   async function compartilhar() {
     if (!estado.dataUrl) return;
+    if (!estado.publicar) {
+      el('dicaInstagram').textContent =
+        'Você não autorizou a casa a publicar, e isso vale. A foto é sua: publique onde quiser.';
+    }
     const arquivo = arquivoDaFoto();
     const dados = {
       files: [arquivo],
@@ -531,7 +437,6 @@
   el('btnBaixar').addEventListener('click', baixar);
 
   el('btnNovamente').addEventListener('click', async () => {
-    estado.adesivos = [];
     if (estado.fonte?.tipo === 'imagem') return mostrar('erroCamera');
     try {
       await abrirCamera(estado.camera);
@@ -563,5 +468,4 @@
     .catch(() => {});
 
   montarEfeitos();
-  montarAdesivos();
 })();

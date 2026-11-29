@@ -72,8 +72,8 @@ app.get('/api/fotos', (_req, res) => {
 
 app.post('/api/fotos', (req, res) => {
   try {
-    const { imagem, efeito, consentiu, versaoTermo } = req.body || {};
-    const foto = storage.salvarFoto(imagem, { efeito, consentiu, versaoTermo });
+    const { imagem, efeito, consentiu, publicar, versaoTermo } = req.body || {};
+    const foto = storage.salvarFoto(imagem, { efeito, consentiu, publicar, versaoTermo });
     io.emit('foto:nova', foto);           // o totem ja coloca na frente do slide
     console.log(`[foto] ${foto.arquivo} (efeito: ${foto.efeito})`);
     res.status(201).json({ ok: true, foto });
@@ -161,10 +161,11 @@ app.get('/api/painel/zip', exigirSenha, (req, res) => {
 // ------------------------------------------- registro dos consentimentos
 app.get('/api/painel/consentimentos.csv', exigirSenha, (_req, res) => {
   const linhas = storage.consentimentos();
-  const cabecalho = 'id,arquivo,tirada_em,autorizou,autorizada_em,versao_do_termo,no_telao';
+  const cabecalho = 'id,arquivo,tirada_em,aceitou_termo,aceito_em,versao_do_termo,no_telao,pode_publicar';
   const corpo = linhas.map((l) => [
     l.id, l.arquivo, l.criada_em, l.consentiu ? 'sim' : 'nao',
     l.consentida_em || '', l.versao_termo || '', l.oculta ? 'nao' : 'sim',
+    l.publicar ? 'sim' : 'nao',
   ].join(','));
   res.attachment(`consentimentos-${new Date().toISOString().slice(0, 10)}.csv`);
   res.type('text/csv').send([cabecalho, ...corpo].join('\n'));

@@ -384,7 +384,7 @@ figcaption {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 9px 8px;
+  padding: 7px 9px 4px;
   font-size: 11px;
   white-space: nowrap;
   color: var(--fraco);
@@ -422,6 +422,27 @@ figure.marcada .visto {
   color: #1a1200;
   opacity: 1;
 }
+
+/* o direito de imagem, dito embaixo da foto */
+.direito {
+  padding: 0 9px 9px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.direito::before {
+  content: "";
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.direito.pode { color: #5bc38a; }
+.direito.pode::before { background: #5bc38a; }
+.direito.naopode { color: var(--fraco); }
+.direito.naopode::before { background: var(--fraco); }
 
 .etiqueta {
   position: absolute;

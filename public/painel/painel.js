@@ -48,12 +48,14 @@
       el('app').classList.add('no-ar');
       await Promise.all([carregarFotos(), carregarResumo()]);
       ligarSocket();
+      ligarRelogio();
     } catch (erro) {
       if (erro.message !== 'senha') el('recadoEntrada').textContent = 'Não consegui falar com o servidor.';
     }
   }
 
   function sair(motivo = '') {
+    clearInterval(relogio);
     sessionStorage.removeItem(CHAVE);
     senha = '';
     el('app').classList.remove('no-ar');
@@ -99,6 +101,10 @@
   async function carregarFotos() {
     const dados = await (await pedir('/api/painel/fotos')).json();
     fotos = dados.fotos || [];
+    // a releitura automática não pode desmarcar o que a pessoa escolheu,
+    // nem manter escolhida uma foto que sumiu do acervo
+    const vivas = new Set(fotos.map((f) => f.id));
+    [...escolhidas].forEach((id) => { if (!vivas.has(id)) escolhidas.delete(id); });
     pintar();
   }
 
@@ -139,7 +145,13 @@
       efeito.textContent = foto.efeito || '';
       legenda.append(data, efeito);
 
-      fig.append(img, visto, legenda);
+      /* a resposta que o dono precisa antes de postar: esta foto pode ir
+         para o Instagram? Fica embaixo da imagem, não escondida num menu. */
+      const direito = document.createElement('p');
+      direito.className = `direito ${foto.publicar ? 'pode' : 'naopode'}`;
+      direito.textContent = foto.publicar ? 'Pode publicar' : 'Só no telão';
+
+      fig.append(img, visto, legenda, direito);
 
       if (foto.oculta) {
         const tag = document.createElement('span');
@@ -333,6 +345,29 @@
   /* ----------------------------------------------------------- acervo */
   el('btnBaixarTudo').addEventListener('click', () => baixar('/api/painel/zip'));
   el('btnConsentimentos').addEventListener('click', () => baixar('/api/painel/consentimentos.csv'));
+
+  /* Releitura de cinco em cinco segundos.
+
+     Com o WebSocket a foto nova já chega sozinha, mas dois painéis abertos
+     ao mesmo tempo (o dono no caixa, alguém da equipe no salão) não se
+     enxergam, e na demonstração web não há socket nenhum. Então o painel
+     relê o acervo no relógio: o que um esconde some da tela do outro em até
+     cinco segundos. */
+  const RELEITURA = 5000;
+  let relogio = null;
+
+  function ligarRelogio() {
+    clearInterval(relogio);
+    relogio = setInterval(async () => {
+      if (!senha || document.hidden) return;
+      try {
+        await carregarFotos();
+        if (el('app').querySelector('.secao[data-secao="resumo"]').classList.contains('aqui')) {
+          await carregarResumo();
+        }
+      } catch (_) { /* fora do ar: tenta de novo no próximo tique */ }
+    }, RELEITURA);
+  }
 
   /* ----------------------------------------------------------- socket */
   function ligarSocket() {
