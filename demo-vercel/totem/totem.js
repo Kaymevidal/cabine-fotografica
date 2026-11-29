@@ -29,6 +29,7 @@
     vaziaApoio: pegar('vaziaApoio'),
     btnConvite: pegar('btnConvite'),
     btnVoltar: pegar('btnVoltar'),
+    btnVazia: pegar('btnVazia'),
     aviso: pegar('aviso'),
   };
 
@@ -58,7 +59,8 @@
   }
 
   // ----------------------------------------------------------------- slide
-  const TRANSICOES = ['fade', 'corte', 'deslizar', 'empurrar', 'zoom'];
+  const TRANSICOES = ['fade', 'corte', 'deslizar', 'empurrar', 'zoom',
+    'cortina', 'cartao', 'estouro', 'subir'];
 
   function pendurar(foto, recemChegada) {
     const entra = camada === 'A' ? el.retratoB : el.retratoA;
@@ -78,7 +80,10 @@
       void entra.offsetWidth;
 
       entra.classList.add('no-ar');
-      if (modo === 'empurrar' && sai.style.backgroundImage) sai.classList.add('saindo');
+      if (sai.style.backgroundImage) {
+        if (modo === 'empurrar') sai.classList.add('saindo');
+        else if (modo === 'subir') sai.classList.add('saindo-cima');
+      }
 
       camada = camada === 'A' ? 'B' : 'A';
 
@@ -166,6 +171,11 @@
   const cortinaAberta = () => el.cortina.classList.contains('aberta');
 
   el.btnConvite.addEventListener('click', abrirCortina);
+  // o botão da tela vazia é refeito quando o formato muda, então o clique
+  // é ouvido no pai, que não se refaz
+  el.vazia.addEventListener('click', (evento) => {
+    if (evento.target.closest('#btnVazia')) abrirCortina();
+  });
   el.btnVoltar.addEventListener('click', fecharCortina);
   el.cortina.addEventListener('click', (evento) => {
     if (evento.target === el.cortina) fecharCortina();   // toque fora do cartão
@@ -200,7 +210,7 @@
     if (el.vaziaApoio) {
       el.vaziaApoio.innerHTML = tv
         ? 'Aponte a câmera do celular para o código ao lado.'
-        : 'Toque em <span>Tire a sua</span> para abrir o código.';
+        : 'Toque em <button type="button" class="vazia-link" id="btnVazia">Tire a sua</button> para abrir o código.';
     }
     return tv;
   }
@@ -320,9 +330,25 @@
           if (ajustes.ordem !== ordemAntiga) { ordenar(); posicao = 0; }
         }
 
-        (dados.fotos || []).slice().reverse().forEach((f) => {
+        const lista = dados.fotos || [];
+
+        lista.slice().reverse().forEach((f) => {
           if (!vistas.has(f.id)) chegou(f);
         });
+
+        /* O painel esconde fotos, então a busca também tira: sem isto uma
+           foto retirada continuava rodando no telão até alguém recarregar. */
+        const noAr = new Set(lista.map((f) => f.id));
+        const sobraram = fotos.filter((f) => noAr.has(f.id));
+        if (sobraram.length !== fotos.length) {
+          fotos = sobraram;
+          [...vistas].forEach((id) => { if (!noAr.has(id)) vistas.delete(id); });
+          if (furaFila && !noAr.has(furaFila.id)) furaFila = null;
+          if (fixada && !noAr.has(fixada)) fixada = null;
+          if (posicao > fotos.length) posicao = 0;
+          avancar();
+        }
+
         if ((dados.total || 0) !== quantidade) atualizarConta(dados.total || 0);
 
         if (dados.comando && dados.comando.em > ultimoComando) {

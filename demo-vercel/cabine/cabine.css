@@ -304,70 +304,25 @@ body::before {
   background: var(--natal);
 }
 
-.gaveta {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition: grid-template-rows 260ms ease, opacity 200ms ease;
-}
-.gaveta > * { overflow: hidden; }
-.gaveta.aberta { grid-template-rows: 1fr; opacity: 1; }
-.gaveta.aberta > :first-child { overflow-x: auto; }
 
-.trilha-adesivos { padding: 2px 16px 4px; gap: 7px; }
 
-.chip-adesivo {
-  flex: 0 0 auto;
-  min-width: 52px;
-  height: 42px;
-  padding: 0 14px;
-  border: none;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.82);
-  font-family: var(--texto);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.chip-adesivo.letra {
+
+
+
   font-family: var(--placa);
   font-size: 12px;
   letter-spacing: 0.02em;
 }
-.chip-adesivo:active { background: rgba(255, 255, 255, 0.18); }
 
-.dica-adesivo {
-  padding: 4px 18px 2px;
-  text-align: center;
-  font-size: 11.5px;
-  font-weight: 400;
-  line-height: 1.45;
-  color: rgba(255, 255, 255, 0.45);
-  pointer-events: none;
-}
+
 
 .acoes-camera {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  padding: 6px 20px 0;
+  place-items: center;
+  padding: 8px 20px 2px;
 }
 
-.botao-lado {
-  border: none;
-  background: none;
-  padding: 12px 2px;
-  color: rgba(255, 255, 255, 0.58);
-  font-family: var(--texto);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: color 160ms ease;
-}
-.botao-lado:first-child { justify-self: start; }
-.botao-lado:last-child { justify-self: end; }
-.botao-lado:active, .botao-lado[aria-expanded="true"] { color: var(--branco); }
+
 
 .disparo {
   width: 72px; height: 72px;
@@ -472,18 +427,39 @@ body::before {
   color: var(--grafite);
   margin-bottom: 12px;
 }
+/* as duas decisões ficam em blocos próprios: a obrigatória e a que é
+   escolha da pessoa. Misturar as duas numa caixa só é o que faz gente
+   aceitar publicação sem perceber. */
+.decisao + .decisao { margin-top: 22px; }
+.decisao-tag {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--natal);
+  margin-bottom: 8px;
+}
+.decisao-tag.opcional { color: var(--cinza); }
+.decisao-nota {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--cinza);
+  margin-top: 10px;
+}
+.termo-aceite b { font-weight: 700; color: var(--tinta); }
+
 .termo-lista {
   list-style: none;
   display: grid;
   gap: 1px;
   background: var(--linha);
-  border-block: 1px solid var(--linha);
-  margin: 0 0 16px;
+  border-bottom: 1px solid var(--linha);
+  margin: 12px 0 0;
 }
 .termo-lista li {
   background: var(--branco);
-  padding: 12px 0;
-  font-size: 14.5px;
+  padding: 11px 0;
+  font-size: 13.5px;
   line-height: 1.55;
   color: var(--grafite);
 }
@@ -495,11 +471,11 @@ body::before {
   gap: 12px;
   padding: 15px;
   border: 1.5px solid var(--tinta);
-  margin-bottom: 14px;
   cursor: pointer;
   font-size: 14.5px;
   line-height: 1.5;
-  font-weight: 500;
+  font-weight: 400;
+  color: var(--grafite);
 }
 .termo-aceite input {
   width: 22px; height: 22px;
@@ -507,7 +483,7 @@ body::before {
   margin-top: 1px;
   accent-color: var(--natal);
 }
-.termo-acoes { display: grid; gap: 9px; }
+.termo-acoes { display: grid; gap: 9px; margin-top: 24px; }
 .termo-rodape { font-size: 12.5px; color: var(--cinza); margin-top: 14px; line-height: 1.5; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -115,6 +115,59 @@ body::after  { bottom: 0; }
   animation: saiEmpurrada 720ms cubic-bezier(.2, .85, .2, 1) forwards;
 }
 
+/* cortina: a nova é revelada da esquerda para a direita */
+.retrato.t-cortina.no-ar {
+  opacity: 1;
+  z-index: 1;
+  animation: revelaCortina 760ms cubic-bezier(.65, 0, .35, 1);
+}
+
+/* cartão: a nova é pousada por cima, como quem coloca um retrato na mesa */
+.retrato.t-cartao.no-ar {
+  opacity: 1;
+  z-index: 1;
+  animation: pousaCartao 680ms cubic-bezier(.2, .9, .25, 1);
+}
+
+/* estouro: corte seco com o clarão de um flash */
+.retrato.t-estouro.no-ar {
+  opacity: 1;
+  animation: estoura 540ms ease-out;
+}
+
+/* subir: a nova entra de baixo, empurrando a antiga para cima */
+.retrato.t-subir.no-ar {
+  opacity: 1;
+  z-index: 1;
+  animation: entraSubindo 720ms cubic-bezier(.2, .85, .2, 1);
+}
+.retrato.saindo-cima {
+  opacity: 1;
+  animation: saiPraCima 720ms cubic-bezier(.2, .85, .2, 1) forwards;
+}
+
+@keyframes revelaCortina {
+  from { clip-path: inset(0 100% 0 0); }
+  to   { clip-path: inset(0 0 0 0); }
+}
+@keyframes pousaCartao {
+  from { opacity: 0; transform: scale(1.06) rotate(1.4deg); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes estoura {
+  0%   { filter: brightness(3.2) contrast(0.7); }
+  38%  { filter: brightness(1.25) contrast(0.96); }
+  100% { filter: none; }
+}
+@keyframes entraSubindo {
+  from { transform: translate3d(0, 100%, 0); }
+  to   { transform: translate3d(0, 0, 0); }
+}
+@keyframes saiPraCima {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(0, -100%, 0); }
+}
+
 @keyframes deriva {
   from { transform: scale(1.005) translate3d(0, 0, 0); }
   to   { transform: scale(1.07) translate3d(-1.1%, -1.4%, 0); }
@@ -189,7 +242,25 @@ body::after  { bottom: 0; }
   font-weight: 400;
   color: var(--grafite);
 }
-.vazia-apoio span { color: var(--natal); font-weight: 600; }
+/* a parte vermelha da frase é um botão de verdade: na tela vazia ela é o
+   único caminho para o código, e pintar de vermelho algo que não clica é
+   prometer o que não se cumpre */
+.vazia-link {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 2px 4px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--natal);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 2px;
+  transition: opacity 200ms ease;
+}
+.vazia-link:active { opacity: 0.6; }
+.vazia-link:focus-visible { outline: 2px solid var(--natal); outline-offset: 3px; }
 
 /* ----------------------------------------------------------------- rodapé */
 .rodape {

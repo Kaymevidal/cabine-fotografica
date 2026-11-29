@@ -28,6 +28,7 @@ if (!globalThis[chave]) {
   globalThis[chave] = {
     fotos: [],
     ajustes: {
+      // fade corte deslizar empurrar zoom cortina cartao estouro subir
       transicao: 'fade',
       segundosPorFoto: 6,
       ordem: 'recentes',
@@ -44,6 +45,7 @@ const leve = (f) => ({
   efeito: f.efeito,
   criadaEm: f.criadaEm,
   oculta: Boolean(f.oculta),
+  publicar: Boolean(f.publicar),
   url: `/api/fotos?id=${encodeURIComponent(f.id)}`,
 });
 
@@ -110,7 +112,7 @@ function fotos(req, res) {
     const corpo = corpoDe(req);
 
     if (!corpo.consentiu) {
-      return res.status(403).json({ ok: false, erro: 'Falta a autorizacao de uso de imagem.' });
+      return res.status(403).json({ ok: false, erro: 'Falta o aceite do termo.' });
     }
 
     const casa = /^data:image\/(jpeg|jpg|png);base64,(.+)$/i.exec(String(corpo.imagem || ''));
@@ -129,6 +131,7 @@ function fotos(req, res) {
       criadaEm: new Date().toISOString(),
       oculta: false,
       consentida: new Date().toISOString(),
+      publicar: Boolean(corpo.publicar),
       versaoTermo: String(corpo.versaoTermo || VERSAO_TERMO),
     };
     estado.fotos.unshift(foto);
@@ -205,9 +208,10 @@ function painel(req, res, sub) {
   }
 
   if (sub === 'consentimentos.csv' && req.method === 'GET') {
-    const linhas = [['id', 'tirada_em', 'autorizou', 'autorizada_em', 'versao_do_termo', 'no_telao']];
+    const linhas = [['id', 'tirada_em', 'aceitou_termo', 'aceito_em', 'versao_do_termo', 'no_telao', 'pode_publicar']];
     estado.fotos.forEach((f) => {
-      linhas.push([f.id, f.criadaEm, 'sim', f.consentida, f.versaoTermo, f.oculta ? 'nao' : 'sim']);
+      linhas.push([f.id, f.criadaEm, 'sim', f.consentida, f.versaoTermo,
+        f.oculta ? 'nao' : 'sim', f.publicar ? 'sim' : 'nao']);
     });
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="autorizacoes.csv"');
