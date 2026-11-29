@@ -13,21 +13,25 @@
 <!-- ============================ 1. boas-vindas ============================ -->
 <section class="tela tela-ativa" id="telaInicio">
   <div class="inicio">
-    <svg class="estrela" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M12 1.6l2.74 6.52 7.06.6-5.36 4.64 1.62 6.9L12 16.63l-6.06 3.63 1.62-6.9L2.2 8.72l7.06-.6z" />
-    </svg>
-    <p class="inicio-tag">Feliz Natal</p>
+    <p class="inicio-casa" id="nomeCasa">Jess Burger</p>
     <h1 id="tituloEvento">Natal no Jess Burger</h1>
     <p class="inicio-texto">
-      Escolha um efeito de Natal, tire a foto e ela entra no telão na mesma
-      hora. Depois você compartilha no seu story.
+      Sua foto entra no telão da loja na hora, com os efeitos da casa.
     </p>
+
+    <div class="passos">
+      <p class="passo"><b>1</b><span>Escolha um efeito e enquadre</span></p>
+      <p class="passo"><b>2</b><span>Tire a foto</span></p>
+      <p class="passo"><b>3</b><span>Ela aparece no telão e vai para o seu story</span></p>
+    </div>
+
     <button class="botao botao-grande" id="btnComecar">Tirar minha foto</button>
-    <p class="inicio-aviso">A foto fica no telão durante o evento.</p>
+    <p class="inicio-aviso">
+      Levamos menos de um minuto. Antes da foto você decide se autoriza o uso da imagem.
+    </p>
   </div>
 </section>
 
-<!-- ============================== 2. câmera ============================== -->
 <section class="tela" id="telaCamera">
   <div class="visor">
     <canvas id="palco"></canvas>
@@ -37,7 +41,13 @@
     <div class="contagem" id="contagem"></div>
     <div class="flash" id="flash"></div>
 
-    <button class="botao-icone botao-virar" id="btnVirar" title="Trocar câmera">&#128260;</button>
+    <button class="botao-icone botao-virar" id="btnVirar" title="Trocar câmera" aria-label="Trocar câmera">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3.2 9.4A9 9 0 0 1 19 7.2"/><path d="M19.4 3.4v4h-4"/>
+        <path d="M20.8 14.6A9 9 0 0 1 5 16.8"/><path d="M4.6 20.6v-4h4"/>
+      </svg>
+    </button>
   </div>
 
   <div class="controles">
@@ -71,9 +81,9 @@
 <!-- ============================== 4. pronto ============================== -->
 <section class="tela" id="telaPronto">
   <div class="pronto">
-    <div class="pronto-check">&#10004;</div>
-    <h2>Sua foto está no telão!</h2>
-    <p class="pronto-texto">Olhe para o telão: ela entrou na frente da fila.</p>
+    <p class="pronto-marca">No telão agora</p>
+    <h2>Pronto. Olhe para o telão.</h2>
+    <p class="pronto-texto">Sua foto entrou na frente da fila.</p>
     <img id="previaPronto" alt="Sua foto" />
 
     <div class="pronto-acoes">
@@ -83,7 +93,7 @@
     </div>
 
     <p class="pronto-dica" id="dicaInstagram">
-      Abrimos o menu do celular com a foto pronta: escolha Instagram &rarr; Stories.
+      Abrimos o menu do celular com a foto pronta: escolha Instagram, Stories.
     </p>
   </div>
 </section>

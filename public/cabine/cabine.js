@@ -4,7 +4,7 @@
 (() => {
   'use strict';
 
-  const { EFEITOS, ADESIVOS, desenharAdesivo, marcaDaCasa } = window.Natal;
+  const { EFEITOS, ADESIVOS, desenharAdesivo, marcaDaCasa, marca } = window.Natal;
 
   // A foto sai no enquadramento que a câmera entrega, sem recorte nenhum.
   // Só limitamos o lado maior, para o arquivo não ficar gigante.
@@ -261,7 +261,7 @@
     EFEITOS.forEach((efeito, indice) => {
       const botao = document.createElement('button');
       botao.className = `chip${indice === 0 ? ' escolhido' : ''}${efeito.rosto ? ' rosto' : ''}`;
-      botao.innerHTML = `<span class="chip-icone">${efeito.icone}</span><span>${efeito.nome}</span>`;
+      botao.innerHTML = `<span class="chip-marca">${marca(efeito.id)}</span><span class="chip-nome">${efeito.nome}</span>`;
       botao.addEventListener('click', () => {
         estado.efeito = efeito;
         if (efeito.rosto) window.Rosto?.iniciar();
@@ -277,7 +277,7 @@
     trilha.innerHTML = '';
     ADESIVOS.forEach((adesivo) => {
       const botao = document.createElement('button');
-      botao.className = `chip-adesivo${adesivo.texto ? ' texto' : ''}`;
+      botao.className = `chip-adesivo${adesivo.tipo === 'texto' ? ' letra' : ''}`;
       botao.textContent = adesivo.rotulo;
       botao.addEventListener('click', () => {
         estado.adesivos.push({ ...adesivo, x: 0.5, y: 0.32 + Math.random() * 0.12, escala: 1, giro: 0 });
@@ -555,7 +555,8 @@
       estado.perfil = dados.instagram || estado.perfil;
       estado.versaoTermo = dados.versaoTermo || '';
       el('tituloEvento').textContent = estado.nomeEvento;
-      el('termoCasa').textContent = estado.nomeEvento.replace(/^Natal no\s+/i, '');
+      el('nomeCasa').textContent = dados.nomeCasa || estado.nomeEvento;
+      el('termoCasa').textContent = dados.nomeCasa || estado.nomeEvento;
       el('termoPerfil').textContent = estado.perfil;
       document.title = `${estado.nomeEvento} — Tire sua foto`;
     })
