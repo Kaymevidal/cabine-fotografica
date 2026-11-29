@@ -145,15 +145,26 @@
       return { x: (espelhado ? 1 - p.x : p.x) * largura, y: p.y * altura };
     };
 
-    const olhoEsq = ponto(P.OLHO_ESQ);
-    const olhoDir = ponto(P.OLHO_DIR);
-    const temporaEsq = ponto(P.TEMPORA_ESQ);
-    const temporaDir = ponto(P.TEMPORA_DIR);
+    let olhoEsq = ponto(P.OLHO_ESQ);
+    let olhoDir = ponto(P.OLHO_DIR);
+    let temporaEsq = ponto(P.TEMPORA_ESQ);
+    let temporaDir = ponto(P.TEMPORA_DIR);
+    let bocaEsq = ponto(P.BOCA_ESQ);
+    let bocaDir = ponto(P.BOCA_DIR);
     const topo = ponto(P.TOPO);
     const queixo = ponto(P.QUEIXO);
     const nariz = ponto(P.NARIZ);
-    const bocaEsq = ponto(P.BOCA_ESQ);
-    const bocaDir = ponto(P.BOCA_DIR);
+
+    /* Espelhando a prévia, o lado direito da pessoa vai para a esquerda da
+       tela: o eixo dos olhos passa a apontar para trás e o ângulo dá 180
+       graus, virando de cabeça para baixo todo enfeite desenhado nesse eixo.
+       Era isso que punha o gorro na frente do rosto. Os pares são reordenados
+       pela posição na tela, não pelo número do ponto. */
+    if (espelhado) {
+      [olhoEsq, olhoDir] = [olhoDir, olhoEsq];
+      [temporaEsq, temporaDir] = [temporaDir, temporaEsq];
+      [bocaEsq, bocaDir] = [bocaDir, bocaEsq];
+    }
 
     const larguraRosto = Math.hypot(temporaDir.x - temporaEsq.x, temporaDir.y - temporaEsq.y);
     const alturaRosto = Math.hypot(queixo.x - topo.x, queixo.y - topo.y);
