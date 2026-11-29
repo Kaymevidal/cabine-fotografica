@@ -36,6 +36,25 @@ function ipDaRede() {
 const PORT = Number(process.env.PORT || 3000);
 const IP_REDE = ipDaRede();
 
+/* Onde ficam as fotos e o banco.
+ *
+ * Empacotado, a pasta nasce ao lado do executavel: a pessoa ve "Fotos
+ * Natal" na mesma pasta do programa, abre e os arquivos estao la. Rodando
+ * pelo codigo, nasce na raiz do projeto. PASTA_DADOS manda em tudo, para
+ * quem quiser guardar noutro disco.
+ */
+/* Empacotado (um .exe), os arquivos do site e a pasta de dados ficam ao
+ * lado do executavel, nao dentro do bundle. Rodando pelo codigo, ficam na
+ * raiz do projeto, como sempre. */
+function empacotado() {
+  // pkg marca process.pkg; o SEA do proprio Node responde por node:sea
+  if (process.pkg) return true;
+  try { return require('node:sea').isSea(); } catch (_) { return false; }
+}
+const RAIZ = process.env.RAIZ_NATAL
+  || (empacotado() ? path.dirname(process.execPath) : path.join(__dirname, '..'));
+const PASTA_DADOS = process.env.PASTA_DADOS || path.join(RAIZ, 'Fotos Natal');
+
 const config = {
   PORT,
   IP_REDE,
@@ -46,8 +65,11 @@ const config = {
   INSTAGRAM: process.env.INSTAGRAM || '@jessburgerbr',
   SENHA_PAINEL: process.env.SENHA_PAINEL || 'jess2026',
   SEGUNDOS_POR_FOTO: Number(process.env.SEGUNDOS_POR_FOTO || 6),
-  PASTA_FOTOS: path.join(__dirname, '..', 'fotos'),
-  ARQUIVO_BANCO: path.join(__dirname, '..', 'fotos', 'natal.db'),
+  PASTA_FOTOS: PASTA_DADOS,
+  ARQUIVO_BANCO: path.join(PASTA_DADOS, 'natal.db'),
+  PASTA_ANTIGA: path.join(RAIZ, 'fotos'),
+  RAIZ_APP: RAIZ,
+  EMPACOTADO: empacotado(),
   VERSAO_TERMO: process.env.VERSAO_TERMO || '2026-11-1',
   TAMANHO_MAX_MB: 12,
 };

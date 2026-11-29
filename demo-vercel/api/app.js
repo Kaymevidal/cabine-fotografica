@@ -6,43 +6,24 @@
  * Na Vercel cada arquivo em /api vira uma função separada, com memória
  * própria. Se o painel guardasse os ajustes numa função e o telão lesse
  * de outra, nada bateria. Então tudo entra aqui e o vercel.json manda
- * /api/config, /api/fotos e /api/painel/* para este mesmo arquivo.
+ * /api/config, /api/fotos, /api/presenca, /api/diag e /api/painel/* para
+ * este mesmo arquivo.
  *
- * Isto é a demonstração na web: as fotos ficam na memória e somem quando
- * a função esfria. No sistema instalado na casa, elas ficam em SQLite no
- * disco do totem e o aviso de foto nova vai por WebSocket.
+ * Onde as fotos ficam é problema do armazem.js: Postgres quando existe
+ * DATABASE_URL, Vercel Blob quando existe BLOB_READ_WRITE_TOKEN, memória
+ * quando não existe nenhum dos dois — e nesse último caso toda resposta
+ * carrega um aviso, porque memória não é armazenamento.
  */
 
 const crypto = require('crypto');
 const QRCode = require('qrcode');
+const armazem = require('./armazem');
 
 const NOME_EVENTO = 'Natal no Jess Burger';
 const NOME_CASA = 'Jess Burger';
 const INSTAGRAM = '@jessburgerbr';
 const VERSAO_TERMO = '2026-11-1';
 const SENHA = 'jess2026';
-const LIMITE = 12;
-
-const chave = Symbol.for('natal.jess.estado');
-if (!globalThis[chave]) {
-  globalThis[chave] = {
-    fotos: [],
-    ajustes: {
-      // fade corte deslizar empurrar zoom cortina cartao estouro subir
-      transicao: 'fade',
-      segundosPorFoto: 6,
-      ordem: 'recentes',
-      segundosCortina: 25,
-      mostrarRecem: true,
-    },
-    comando: null,
-    presencas: {},
-    // para medir de fora quantas copias da funcao a Vercel esta girando
-    instancia: crypto.randomUUID().slice(0, 8),
-    desde: Date.now(),
-  };
-}
-const estado = globalThis[chave];
 
 const leve = (f) => ({
   id: f.id,
@@ -62,46 +43,12 @@ function corpoDe(req) {
   return typeof c === 'string' ? JSON.parse(c) : c;
 }
 
-/* ------------------------------------------------------ presenca das telas
-   O painel mostra ao dono se o telao esta de pe. Cada tela bate ponto e o
-   painel conta quem bateu nos ultimos quinze segundos. */
-const VALIDADE_PRESENCA = 15000;
-
-function telasVivas() {
-  const corte = Date.now() - VALIDADE_PRESENCA;
-  let n = 0;
-  for (const id of Object.keys(estado.presencas)) {
-    const ponto = estado.presencas[id];
-    if (ponto.em < corte) delete estado.presencas[id];
-    else if (ponto.tela === 'totem') n += 1;
-  }
-  return n;
-}
-
-function presenca(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
-  const { id, tela } = corpoDe(req);
-  if (id) estado.presencas[String(id)] = { tela: tela || 'desconhecida', em: Date.now() };
-  return res.status(200).json({ ok: true, telas: telasVivas() });
-}
-
-/* Diagnostico honesto desta demonstracao: nesta copia da funcao, ha quanto
-   tempo ela existe, quantas fotos ela tem e se existe armazenamento de
-   verdade ligado. Duas chamadas seguidas com "instancia" diferente provam
-   que a Vercel esta girando copias e que por isso as fotos parecem sumir. */
-function diag(_req, res) {
-  res.setHeader('Cache-Control', 'no-store');
-  return res.status(200).json({
-    instancia: estado.instancia,
-    viva_ha_segundos: Math.round((Date.now() - estado.desde) / 1000),
-    fotos_nesta_copia: estado.fotos.length,
-    telas: telasVivas(),
-    armazenamento: process.env.BLOB_READ_WRITE_TOKEN ? 'blob' : 'memoria',
-    aviso: process.env.BLOB_READ_WRITE_TOKEN
-      ? null
-      : 'Sem armazenamento ligado: as fotos vivem na memoria da funcao e somem quando ela e reciclada. O sistema instalado no totem usa SQLite em disco.',
-  });
-}
+/* O aviso viaja em toda resposta de lista: o telão e o painel mostram na
+   tela, para ninguém mais descobrir que perdeu foto depois do evento. */
+const AVISO_MEMORIA = armazem.TIPO === 'memoria'
+  ? 'As fotos nao estao sendo guardadas neste link: sem banco ligado elas '
+    + 'vivem na memoria e somem a cada deploy. Use o sistema instalado no totem.'
+  : null;
 
 /* ------------------------------------------------------------------ rotas */
 
@@ -122,33 +69,39 @@ async function config(req, res) {
     versaoTermo: VERSAO_TERMO,
     urlCabine: destino,
     qrSvg,
-    ajustes: estado.ajustes,
+    ajustes: await armazem.ajustes(),
+    avisoArmazenamento: AVISO_MEMORIA,
   });
 }
 
-function fotos(req, res) {
+async function fotos(req, res) {
   const id = (req.query && req.query.id) || '';
 
   if (req.method === 'GET' && id) {
-    const foto = estado.fotos.find((f) => f.id === id);
-    if (!foto) return res.status(404).send('Foto nao encontrada.');
-    res.setHeader('Content-Type', foto.tipo);
+    const achada = await armazem.imagem(id);
+    if (!achada) return res.status(404).send('Foto nao encontrada.');
+    if (achada.redirecionar) {
+      // no Blob a imagem mora na CDN: melhor a tela buscar lá direto
+      res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+      return res.redirect(308, achada.redirecionar);
+    }
+    res.setHeader('Content-Type', achada.tipo);
     res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
-    return res.status(200).send(foto.buffer);
+    return res.status(200).send(achada.buffer);
   }
 
   if (req.method === 'GET') {
     res.setHeader('Cache-Control', 'no-store');
-    const lista = estado.fotos.filter((f) => !f.oculta).map(leve);
+    const todas = await armazem.listar();
+    const lista = todas.filter((f) => !f.oculta).map(leve);
     return res.status(200).json({
       total: lista.length,
       fotos: lista,
-      ajustes: estado.ajustes,
+      ajustes: await armazem.ajustes(),
+      avisoArmazenamento: AVISO_MEMORIA,
       // o comando vale por pouco tempo: senão uma tela que abrisse depois
       // obedeceria a uma ordem dada meia hora antes
-      comando: estado.comando && Date.now() - estado.comando.em < 15000
-        ? estado.comando
-        : null,
+      comando: comandoVivo(),
     });
   }
 
@@ -168,100 +121,119 @@ function fotos(req, res) {
       return res.status(413).json({ ok: false, erro: 'Imagem muito grande.' });
     }
 
+    const agora = new Date().toISOString();
     const foto = {
       id: crypto.randomUUID(),
       tipo: casa[1].toLowerCase() === 'png' ? 'image/png' : 'image/jpeg',
       buffer,
       efeito: String(corpo.efeito || 'natural').slice(0, 40),
-      criadaEm: new Date().toISOString(),
+      criadaEm: agora,
       oculta: false,
-      consentida: new Date().toISOString(),
+      consentidaEm: agora,
       publicar: Boolean(corpo.publicar),
       versaoTermo: String(corpo.versaoTermo || VERSAO_TERMO),
     };
-    estado.fotos.unshift(foto);
-    if (estado.fotos.length > LIMITE) estado.fotos.length = LIMITE;
-    return res.status(201).json({ ok: true, foto: { id: foto.id } });
+
+    await armazem.inserir(foto);
+    return res.status(201).json({
+      ok: true,
+      foto: { id: foto.id },
+      guardada: armazem.TIPO !== 'memoria',
+      avisoArmazenamento: AVISO_MEMORIA,
+    });
   }
 
   res.setHeader('Allow', 'GET, POST');
   return res.status(405).json({ ok: false, erro: 'Metodo nao permitido.' });
 }
 
-function painel(req, res, sub) {
+/* O comando do painel é efêmero por natureza: vale quinze segundos e não
+   merece uma ida ao banco. Fica na memória da cópia mesmo — se a tela cair
+   noutra cópia, o relógio de dois segundos resolve. */
+const chaveComando = Symbol.for('natal.jess.comando');
+if (!globalThis[chaveComando]) globalThis[chaveComando] = { atual: null };
+const comandoVivo = () => {
+  const c = globalThis[chaveComando].atual;
+  return c && Date.now() - c.em < 15000 ? c : null;
+};
+
+async function presenca(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  const { id, tela } = corpoDe(req);
+  await armazem.baterPonto(id, tela);
+  return res.status(200).json({ ok: true, telas: await armazem.telasVivas() });
+}
+
+/* Diagnóstico honesto: onde as fotos estão indo e se chegaram lá. */
+async function diag(_req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(200).json(await armazem.saude());
+}
+
+async function painel(req, res, sub) {
   if (!autorizado(req)) return res.status(401).json({ ok: false, erro: 'Senha incorreta.' });
   res.setHeader('Cache-Control', 'no-store');
 
   if (sub === 'fotos' && req.method === 'GET') {
-    const lista = estado.fotos.map(leve);
+    const todas = await armazem.listar();
     return res.status(200).json({
-      total: lista.filter((f) => !f.oculta).length,
-      fotos: lista,
-      telas: telasVivas(),
+      total: todas.filter((f) => !f.oculta).length,
+      fotos: todas.map(leve),
+      telas: await armazem.telasVivas(),
+      avisoArmazenamento: AVISO_MEMORIA,
     });
   }
 
   if (sub === 'ajustes' && req.method === 'GET') {
     return res.status(200).json({
-      ok: true, ajustes: estado.ajustes, nomeCasa: NOME_CASA, telas: telasVivas(),
+      ok: true,
+      ajustes: await armazem.ajustes(),
+      nomeCasa: NOME_CASA,
+      telas: await armazem.telasVivas(),
+      avisoArmazenamento: AVISO_MEMORIA,
     });
   }
 
   if (sub === 'ajustes' && req.method === 'PUT') {
-    const novos = corpoDe(req);
-    Object.keys(estado.ajustes).forEach((k) => {
-      if (novos[k] !== undefined) estado.ajustes[k] = novos[k];
-    });
-    return res.status(200).json({ ok: true, ajustes: estado.ajustes });
+    const ajustes = await armazem.guardarAjustes(corpoDe(req));
+    return res.status(200).json({ ok: true, ajustes });
   }
 
-  /* Salvar: o painel manda num pedido so tudo o que a pessoa mexeu, e o
-     telao sincroniza de uma vez em vez de piscar a cada clique. */
+  /* Salvar: o painel manda num pedido só tudo o que a pessoa mexeu, e o
+     telão sincroniza de uma vez em vez de piscar a cada clique. */
   if (sub === 'aplicar' && req.method === 'POST') {
     const { ajustes: novos, ocultar = [], devolver = [] } = corpoDe(req);
-    let tirou = 0;
-    let voltou = 0;
-
-    estado.fotos.forEach((f) => {
-      if (devolver.includes(f.id) && f.oculta) { f.oculta = false; voltou += 1; }
-      if (ocultar.includes(f.id) && !f.oculta) { f.oculta = true; tirou += 1; }
-    });
-
-    const mexeuAjustes = Boolean(novos && Object.keys(novos).length);
-    if (mexeuAjustes) {
-      Object.keys(estado.ajustes).forEach((k) => {
-        if (novos[k] !== undefined) estado.ajustes[k] = novos[k];
-      });
-    }
-
-    estado.comando = { acao: 'sincronizar', em: Date.now() };
+    const r = await armazem.aplicar({ ajustes: novos, ocultar, devolver });
+    globalThis[chaveComando].atual = { acao: 'sincronizar', em: Date.now() };
     return res.status(200).json({
-      ok: true, ajustes: estado.ajustes, tirou, voltou, telas: telasVivas(),
+      ok: true,
+      ajustes: r.ajustes,
+      tirou: r.tirou,
+      voltou: r.voltou,
+      telas: await armazem.telasVivas(),
     });
   }
 
   if (sub === 'fotos/lote' && req.method === 'POST') {
     const { ids = [], acao } = corpoDe(req);
-    let mexidas = 0;
-    estado.fotos.forEach((f) => {
-      if (!ids.includes(f.id)) return;
-      f.oculta = acao !== 'devolver';
-      mexidas += 1;
-    });
-    return res.status(200).json({ ok: true, mexidas });
+    const r = await armazem.aplicar(
+      acao === 'devolver' ? { devolver: ids } : { ocultar: ids }
+    );
+    return res.status(200).json({ ok: true, mexidas: r.tirou + r.voltou });
   }
 
   if (sub === 'telao' && req.method === 'POST') {
     const { acao, id } = corpoDe(req);
-    estado.comando = { acao, id, em: Date.now() };
+    globalThis[chaveComando].atual = { acao, id, em: Date.now() };
     return res.status(200).json({ ok: true });
   }
 
   if (sub === 'resumo' && req.method === 'GET') {
+    const lista = await armazem.listar();
     const porDia = {};
     const porEfeito = {};
     const porHora = {};
-    estado.fotos.forEach((f) => {
+    lista.forEach((f) => {
       const d = new Date(f.criadaEm);
       const dia = f.criadaEm.slice(0, 10);
       porDia[dia] = (porDia[dia] || 0) + 1;
@@ -273,9 +245,9 @@ function painel(req, res, sub) {
     return res.status(200).json({
       ok: true,
       resumo: {
-        total: estado.fotos.length,
-        noTelao: estado.fotos.filter((f) => !f.oculta).length,
-        ocultas: estado.fotos.filter((f) => f.oculta).length,
+        total: lista.length,
+        noTelao: lista.filter((f) => !f.oculta).length,
+        ocultas: lista.filter((f) => f.oculta).length,
         porDia: Object.entries(porDia).sort().map(([dia, n]) => ({ dia, n })),
         porEfeito: ordenado(porEfeito).map(([efeito, n]) => ({ efeito, n })),
         horaDePico: ordenado(porHora)[0] ? ordenado(porHora)[0][0] : null,
@@ -284,9 +256,11 @@ function painel(req, res, sub) {
   }
 
   if (sub === 'consentimentos.csv' && req.method === 'GET') {
-    const linhas = [['id', 'tirada_em', 'aceitou_termo', 'aceito_em', 'versao_do_termo', 'no_telao', 'pode_publicar']];
-    estado.fotos.forEach((f) => {
-      linhas.push([f.id, f.criadaEm, 'sim', f.consentida, f.versaoTermo,
+    const lista = await armazem.listar();
+    const linhas = [['id', 'tirada_em', 'aceitou_termo', 'aceito_em', 'versao_do_termo',
+      'no_telao', 'pode_publicar']];
+    lista.forEach((f) => {
+      linhas.push([f.id, f.criadaEm, 'sim', f.consentidaEm || '', f.versaoTermo || '',
         f.oculta ? 'nao' : 'sim', f.publicar ? 'sim' : 'nao']);
     });
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -310,14 +284,15 @@ module.exports = async (req, res) => {
   const rota = (req.query && req.query.rota) || 'fotos';
   try {
     if (rota === 'config') return await config(req, res);
-    if (rota === 'presenca') return presenca(req, res);
-    if (rota === 'diag') return diag(req, res);
+    if (rota === 'presenca') return await presenca(req, res);
+    if (rota === 'diag') return await diag(req, res);
     if (rota === 'painel') {
       const sub = String((req.query && req.query.sub) || '').replace(/^\/+/, '');
-      return painel(req, res, sub);
+      return await painel(req, res, sub);
     }
-    return fotos(req, res);
+    return await fotos(req, res);
   } catch (erro) {
+    console.error('[api]', rota, erro.message);
     return res.status(500).json({ ok: false, erro: erro.message });
   }
 };

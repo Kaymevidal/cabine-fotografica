@@ -507,6 +507,17 @@ figure.marcada .visto {
   .barra-salvar-acoes .botao { flex: 1 1 auto; min-width: 0; }
 }
 
+.alerta-armazenamento {
+  margin: 0;
+  padding: 12px 16px;
+  background: #3a1d17;
+  border-bottom: 1px solid var(--alerta);
+  color: #ffd9d1;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.alerta-armazenamento.sumiu { display: none; }
+
 .nada {
   padding: 34px 0;
   color: var(--fraco);

@@ -1,5 +1,15 @@
 'use strict';
 
+/* O SQLite de fabrica do Node ainda e marcado como experimental e imprime
+   um aviso toda vez que sobe. Na maquina do totem isso e a primeira coisa
+   que o dono da casa le numa janela preta, e nao quer dizer nada para ele.
+   O aviso some; qualquer outro continua aparecendo. */
+process.removeAllListeners('warning');
+process.on('warning', (aviso) => {
+  if (aviso.name === 'ExperimentalWarning' && /SQLite/i.test(aviso.message)) return;
+  console.warn(aviso.stack || String(aviso));
+});
+
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -30,7 +40,11 @@ const servidor = temCertificado
       app
     )
   : http.createServer(app);
-const io = new Server(servidor, { cors: { origin: '*' } });
+/* serveClient: false — o cliente do socket.io vai em
+   public/assets/socket.io.js, servido como qualquer outro arquivo
+   nosso. Dentro de um executavel empacotado nao existe node_modules
+   em disco para a biblioteca ler o proprio cliente de la. */
+const io = new Server(servidor, { cors: { origin: '*' }, serveClient: false });
 
 storage.abrir();
 
@@ -39,13 +53,13 @@ app.use(express.json({ limit: `${config.TAMANHO_MAX_MB + 4}mb` }));
 
 // ---------------------------------------------------------------- estaticos
 app.use('/fotos', express.static(config.PASTA_FOTOS, { maxAge: '7d', index: false }));
-app.use('/assets', express.static(path.join(__dirname, 'public', 'assets'), { maxAge: '1d' }));
-app.use('/totem', express.static(path.join(__dirname, 'public', 'totem')));
-app.use('/cabine', express.static(path.join(__dirname, 'public', 'cabine')));
-app.use('/painel', express.static(path.join(__dirname, 'public', 'painel')));
+app.use('/assets', express.static(path.join(config.RAIZ_APP, 'public', 'assets'), { maxAge: '1d' }));
+app.use('/totem', express.static(path.join(config.RAIZ_APP, 'public', 'totem')));
+app.use('/cabine', express.static(path.join(config.RAIZ_APP, 'public', 'cabine')));
+app.use('/painel', express.static(path.join(config.RAIZ_APP, 'public', 'painel')));
 
 app.get('/favicon.ico', (_req, res) =>
-  res.sendFile(path.join(__dirname, 'public', 'assets', 'favicon.png'))
+  res.sendFile(path.join(config.RAIZ_APP, 'public', 'assets', 'favicon.png'))
 );
 
 // totem e a tela principal: quem abre a raiz cai nele
@@ -267,6 +281,31 @@ io.on('connection', (socket) => {
 
 app.use((_req, res) => res.status(404).send('Pagina nao encontrada.'));
 
+/* Porta ocupada e o erro mais provavel na casa: alguem ja abriu o
+   programa e clicou de novo. Sem isto, a janela preta cospe uma pilha de
+   stack trace que nao ajuda ninguem. */
+servidor.on('error', (erro) => {
+  if (erro.code === 'EADDRINUSE') {
+    console.log('');
+    console.log(`  O programa ja esta aberto (porta ${config.PORT} em uso).`);
+    console.log('  Procure a outra janela preta, ou feche-a e abra de novo.');
+    console.log('');
+    console.log(`  Telao   ->  http://localhost:${config.PORT}/totem/`);
+    console.log(`  Painel  ->  http://localhost:${config.PORT}/painel/`);
+    console.log('');
+  } else {
+    console.log('');
+    console.log(`  Nao consegui subir o sistema: ${erro.message}`);
+    console.log('');
+  }
+  if (config.EMPACOTADO) {
+    console.log('  Feche esta janela quando terminar de ler.');
+    setTimeout(() => process.exit(1), 60000);
+  } else {
+    process.exit(1);
+  }
+});
+
 servidor.listen(config.PORT, '0.0.0.0', () => {
   const esquema = temCertificado ? 'https' : 'http';
   console.log('');
@@ -282,4 +321,25 @@ servidor.listen(config.PORT, '0.0.0.0', () => {
     console.log('         Rode "npm run certificado" ou use um tunel https.');
   }
   console.log('');
+
+  /* Empacotado, o programa e o totem: abrir o navegador no telao e parte
+     de "dar dois cliques e funcionar". Rodando pelo codigo nao abre nada,
+     para nao atrapalhar quem esta desenvolvendo. */
+  if (config.EMPACOTADO && !process.env.NAO_ABRIR) abrirNoNavegador(
+    `${esquema}://localhost:${config.PORT}/totem/`
+  );
 });
+
+function abrirNoNavegador(endereco) {
+  const { spawn } = require('child_process');
+  const comando = process.platform === 'win32'
+    ? ['cmd', ['/c', 'start', '""', endereco]]
+    : process.platform === 'darwin'
+      ? ['open', [endereco]]
+      : ['xdg-open', [endereco]];
+  try {
+    spawn(comando[0], comando[1], { detached: true, stdio: 'ignore' }).unref();
+  } catch (_) {
+    console.log(`  (abra o telao no navegador: ${endereco})`);
+  }
+}

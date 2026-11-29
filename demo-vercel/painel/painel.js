@@ -112,6 +112,15 @@
     });
   }
 
+  /* O servidor avisa quando nao esta guardando as fotos de verdade. Isso
+     vai para a tela: ninguem mais descobre que perdeu foto depois. */
+  function alertaArmazenamento(texto) {
+    const faixa = el('alertaArmazenamento');
+    if (!faixa) return;
+    faixa.textContent = texto || '';
+    faixa.classList.toggle('sumiu', !texto);
+  }
+
   /* ----------------------------------------------------------- salvar */
   function pendencias() {
     return Object.keys(rascunho.ajustes).length + rascunho.ocultar.size + rascunho.devolver.size;
@@ -198,6 +207,7 @@
     const dados = await (await pedir('/api/painel/fotos')).json();
     fotos = dados.fotos || [];
     telasLigadas(dados.telas);
+    alertaArmazenamento(dados.avisoArmazenamento);
     // a releitura automática não pode desmarcar o que a pessoa escolheu,
     // nem manter escolhida uma foto que sumiu do acervo
     const vivas = new Set(fotos.map((f) => f.id));
@@ -372,6 +382,7 @@
     ajustes = dados.ajustes;
     nomeDaCasa(dados.nomeCasa);
     telasLigadas(dados.telas);
+    alertaArmazenamento(dados.avisoArmazenamento);
     mostrarAjustes();
   }
 

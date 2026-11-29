@@ -29,7 +29,7 @@ const PAGINAS = ['totem', 'cabine', 'painel'];
 function html(texto, pasta) {
   return texto
     .split('\n')
-    .filter((l) => !l.includes('rel="icon"') && !l.includes('/socket.io/socket.io.js'))
+    .filter((l) => !l.includes('rel="icon"') && !l.includes('/assets/socket.io.js'))
     .join('\n')
     // na Vercel a página é servida pela reescrita /painel -> /painel/index.html,
     // então caminho relativo não resolve: tem de ser absoluto

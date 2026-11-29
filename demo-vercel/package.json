@@ -2,5 +2,9 @@
   "name": "natal-jazz-demo",
   "private": true,
   "type": "commonjs",
-  "dependencies": { "qrcode": "^1.5.4" }
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "@vercel/blob": "^1.0.0",
+    "pg": "^8.13.1"
+  }
 }
