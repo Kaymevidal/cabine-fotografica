@@ -1,55 +1,52 @@
 /* ===========================================================================
-   Painel da casa.
-   Tudo passa pela senha, que fica guardada só na aba aberta.
+   Painel administrativo — mesma versão para qualquer estabelecimento.
+   A senha fica só na aba aberta; nada é guardado no aparelho.
    =========================================================================== */
 (() => {
   'use strict';
 
   const el = (id) => document.getElementById(id);
-  const CHAVE_SENHA = 'senhaPainelJess';
+  const CHAVE = 'senhaPainel';
 
-  let senha = sessionStorage.getItem(CHAVE_SENHA) || '';
+  let senha = sessionStorage.getItem(CHAVE) || '';
   let fotos = [];
   let filtro = 'telao';
-  const escolhidas = new Set();
   let ajustes = {};
+  const escolhidas = new Set();
 
-  /* ------------------------------------------------------------ pedidos */
+  /* ---------------------------------------------------------- pedidos */
   async function pedir(caminho, opcoes = {}) {
-    const resposta = await fetch(caminho, {
+    const r = await fetch(caminho, {
       ...opcoes,
       headers: { 'Content-Type': 'application/json', 'x-senha': senha, ...(opcoes.headers || {}) },
     });
-    if (resposta.status === 401) {
-      sair('Senha incorreta.');
-      throw new Error('senha');
-    }
-    return resposta;
+    if (r.status === 401) { sair('Senha incorreta.'); throw new Error('senha'); }
+    if (!r.ok) throw new Error(`falhou ${r.status}`);
+    return r;
   }
 
-  function baixarCom(caminho) {
-    // o download precisa da senha na URL: o navegador não manda cabeçalho aqui
-    const separador = caminho.includes('?') ? '&' : '?';
-    window.location.href = `${caminho}${separador}senha=${encodeURIComponent(senha)}`;
+  // download precisa da senha na URL: o navegador não manda cabeçalho aqui
+  function baixar(caminho) {
+    const sep = caminho.includes('?') ? '&' : '?';
+    window.location.href = `${caminho}${sep}senha=${encodeURIComponent(senha)}`;
   }
 
-  function recado(id, texto, tipo = 'ok') {
+  function recado(id, texto, ruim = false) {
     const alvo = el(id);
     alvo.textContent = texto;
-    alvo.className = `recado ${tipo}`;
+    alvo.classList.toggle('ruim', ruim);
     if (texto) setTimeout(() => { if (alvo.textContent === texto) alvo.textContent = ''; }, 4000);
   }
 
-  /* ------------------------------------------------------------ entrada */
-  async function entrar(novaSenha) {
-    senha = novaSenha;
+  /* ---------------------------------------------------------- entrada */
+  async function entrar(tentativa) {
+    senha = tentativa;
     try {
-      const resposta = await pedir('/api/painel/fotos');
-      if (!resposta.ok) throw new Error('falhou');
-      sessionStorage.setItem(CHAVE_SENHA, senha);
-      el('entrada').classList.add('escondido');
-      el('painel').classList.remove('escondido');
-      await Promise.all([carregarFotos(), carregarAjustes(), carregarResumo()]);
+      await carregarAjustes();                 // primeira chamada: valida a senha
+      sessionStorage.setItem(CHAVE, senha);
+      el('telaEntrada').classList.add('sumiu');
+      el('app').classList.add('no-ar');
+      await Promise.all([carregarFotos(), carregarResumo()]);
       ligarSocket();
     } catch (erro) {
       if (erro.message !== 'senha') el('recadoEntrada').textContent = 'Não consegui falar com o servidor.';
@@ -57,257 +54,292 @@
   }
 
   function sair(motivo = '') {
-    sessionStorage.removeItem(CHAVE_SENHA);
+    sessionStorage.removeItem(CHAVE);
     senha = '';
-    el('painel').classList.add('escondido');
-    el('entrada').classList.remove('escondido');
+    el('app').classList.remove('no-ar');
+    el('telaEntrada').classList.remove('sumiu');
     el('recadoEntrada').textContent = motivo;
   }
 
-  el('btnEntrar').addEventListener('click', () => entrar(el('senha').value));
-  el('senha').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrar(el('senha').value); });
+  el('formEntrada').addEventListener('submit', (e) => {
+    e.preventDefault();
+    entrar(el('senha').value);
+  });
   el('btnSair').addEventListener('click', () => sair());
+  el('btnSairAcervo').addEventListener('click', () => sair());
 
-  /* --------------------------------------------------------------- abas */
-  document.querySelectorAll('.aba').forEach((aba) => {
-    aba.addEventListener('click', () => {
-      document.querySelectorAll('.aba').forEach((a) => a.classList.remove('ativa'));
-      document.querySelectorAll('.painel-aba').forEach((p) => p.classList.remove('ativa'));
-      aba.classList.add('ativa');
-      document.querySelector(`.painel-aba[data-aba="${aba.dataset.aba}"]`).classList.add('ativa');
-      if (aba.dataset.aba === 'resumo') carregarResumo();
+  /* -------------------------------------------------------- navegação */
+  document.querySelectorAll('[data-vai]').forEach((botao) => {
+    botao.addEventListener('click', () => {
+      document.querySelectorAll('[data-vai]').forEach((b) => b.classList.remove('aqui'));
+      document.querySelectorAll('.secao').forEach((s) => s.classList.remove('aqui'));
+      botao.classList.add('aqui');
+      document.querySelector(`.secao[data-secao="${botao.dataset.vai}"]`).classList.add('aqui');
+      window.scrollTo(0, 0);
+      if (botao.dataset.vai === 'resumo') carregarResumo();
     });
   });
 
-  /* -------------------------------------------------------------- fotos */
+  function nomeDaCasa(nome) {
+    if (!nome) return;
+    el('casaTopo').textContent = nome;
+    el('casaBarra').textContent = nome;
+    document.title = `Painel — ${nome}`;
+  }
+
+  function telasLigadas(n) {
+    const texto = n === 0 ? 'sem telão' : n === 1 ? '1 telão ligado' : `${n} telões ligados`;
+    ['pulso', 'pulsoBarra'].forEach((id) => {
+      el(id).textContent = texto;
+      el(id).classList.toggle('vivo', n > 0);
+    });
+  }
+
+  /* ------------------------------------------------------------ fotos */
   async function carregarFotos() {
     const dados = await (await pedir('/api/painel/fotos')).json();
     fotos = dados.fotos || [];
-    el('subTopo').textContent = `${dados.total} no telão de ${fotos.length} guardadas`;
-    pintarFotos();
+    pintar();
   }
 
-  function visiveis() {
-    if (filtro === 'telao') return fotos.filter((f) => !f.oculta);
-    if (filtro === 'ocultas') return fotos.filter((f) => f.oculta);
-    return fotos;
-  }
+  const visiveis = () => (
+    filtro === 'telao' ? fotos.filter((f) => !f.oculta)
+      : filtro === 'fora' ? fotos.filter((f) => f.oculta)
+        : fotos
+  );
 
-  function pintarFotos() {
+  function pintar() {
     const grade = el('grade');
     const lista = visiveis();
-    grade.innerHTML = '';
-    el('semFotos').classList.toggle('escondido', lista.length > 0);
+    grade.textContent = '';
+    el('semFotos').classList.toggle('sumiu', lista.length > 0);
 
     lista.forEach((foto) => {
-      const figura = document.createElement('figure');
-      figura.dataset.id = foto.id;
-      if (escolhidas.has(foto.id)) figura.classList.add('marcada');
-      if (foto.oculta) figura.classList.add('oculta');
+      const fig = document.createElement('figure');
+      fig.dataset.id = foto.id;
+      fig.classList.toggle('marcada', escolhidas.has(foto.id));
+      fig.classList.toggle('fora', Boolean(foto.oculta));
 
       const quando = new Date(foto.criadaEm);
-      const hora = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-      const dia = quando.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-
       const img = document.createElement('img');
       img.src = foto.url;
       img.loading = 'lazy';
       img.alt = '';
 
-      const marca = document.createElement('span');
-      marca.className = 'marca-selecao';
-      marca.textContent = escolhidas.has(foto.id) ? '✓' : '';
+      const visto = document.createElement('span');
+      visto.className = 'visto';
+      visto.textContent = '✓';
 
       const legenda = document.createElement('figcaption');
-      legenda.innerHTML = `<span>${dia} ${hora}</span><span>${foto.efeito || ''}</span>`;
+      const data = document.createElement('span');
+      data.textContent = quando.toLocaleString('pt-BR',
+        { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+      const efeito = document.createElement('span');
+      efeito.className = 'efeito';
+      efeito.textContent = foto.efeito || '';
+      legenda.append(data, efeito);
 
-      figura.append(img, marca, legenda);
+      fig.append(img, visto, legenda);
+
       if (foto.oculta) {
-        const selo = document.createElement('span');
-        selo.className = 'selo-oculta';
-        selo.textContent = 'fora';
-        figura.appendChild(selo);
+        const tag = document.createElement('span');
+        tag.className = 'etiqueta';
+        tag.textContent = 'fora';
+        fig.appendChild(tag);
       }
 
-      figura.addEventListener('click', () => {
+      fig.addEventListener('click', () => {
         if (escolhidas.has(foto.id)) escolhidas.delete(foto.id);
         else escolhidas.add(foto.id);
-        pintarFotos();
+        pintar();
       });
 
-      grade.appendChild(figura);
+      grade.appendChild(fig);
     });
 
-    atualizarSelecao();
+    contar();
   }
 
-  function atualizarSelecao() {
+  function contar() {
     const n = escolhidas.size;
-    const conta = el('contaSelecao');
-    conta.textContent = n === 0
+    const q = el('quantas');
+    q.textContent = n === 0
       ? 'Toque nas fotos para escolher'
       : `${n} ${n === 1 ? 'foto escolhida' : 'fotos escolhidas'}`;
-    conta.classList.toggle('tem', n > 0);
-    el('acoesFotos').classList.toggle('escondido', n === 0);
+    q.classList.toggle('tem', n > 0);
+    el('acoes').classList.toggle('sumiu', n === 0);
     el('btnFixar').disabled = n !== 1;
     el('btnTudo').textContent = n > 0 ? 'Desmarcar' : 'Marcar tudo';
   }
 
-  document.querySelectorAll('[data-filtro]').forEach((botao) => {
-    botao.addEventListener('click', () => {
-      document.querySelectorAll('[data-filtro]').forEach((b) => b.classList.remove('escolhida'));
-      botao.classList.add('escolhida');
-      filtro = botao.dataset.filtro;
-      pintarFotos();
+  document.querySelectorAll('[data-filtro]').forEach((b) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('[data-filtro]').forEach((o) => o.classList.remove('marcada'));
+      b.classList.add('marcada');
+      filtro = b.dataset.filtro;
+      pintar();
     });
   });
 
   el('btnTudo').addEventListener('click', () => {
     if (escolhidas.size > 0) escolhidas.clear();
     else visiveis().forEach((f) => escolhidas.add(f.id));
-    pintarFotos();
+    pintar();
   });
 
   async function lote(acao) {
-    const ids = [...escolhidas];
-    const resposta = await pedir('/api/painel/fotos/lote', {
+    const dados = await (await pedir('/api/painel/fotos/lote', {
       method: 'POST',
-      body: JSON.stringify({ ids, acao }),
-    });
-    const dados = await resposta.json();
+      body: JSON.stringify({ ids: [...escolhidas], acao }),
+    })).json();
     escolhidas.clear();
     await carregarFotos();
-    recado('recadoFotos',
-      acao === 'devolver'
-        ? `${dados.mexidas} foto(s) de volta ao telão.`
-        : `${dados.mexidas} foto(s) fora do telão. Os arquivos continuam guardados.`);
+    recado('recadoFotos', acao === 'devolver'
+      ? `${dados.mexidas} de volta ao telão.`
+      : `${dados.mexidas} fora do telão. Os arquivos continuam guardados.`);
   }
 
   el('btnTirar').addEventListener('click', () => lote('ocultar'));
   el('btnDevolver').addEventListener('click', () => lote('devolver'));
-  el('btnBaixarSel').addEventListener('click', () => baixarCom(`/api/painel/zip?ids=${[...escolhidas].join(',')}`));
+  el('btnBaixarSel').addEventListener('click', () => baixar(`/api/painel/zip?ids=${[...escolhidas].join(',')}`));
 
   el('btnFixar').addEventListener('click', async () => {
-    const id = [...escolhidas][0];
-    await pedir('/api/painel/telao', { method: 'POST', body: JSON.stringify({ acao: 'fixar', id }) });
-    recado('recadoFotos', 'Foto presa no telão. Use "Voltar a rodar" para soltar.');
+    await pedir('/api/painel/telao', {
+      method: 'POST',
+      body: JSON.stringify({ acao: 'fixar', id: [...escolhidas][0] }),
+    });
+    recado('recadoFotos', 'Presa no telão. Use "Voltar a rodar" para soltar.');
   });
 
-  /* --------------------------------------------------------- telão vivo */
-  const comandos = {
+  /* ------------------------------------------------------- telão vivo */
+  const COMANDOS = {
     btnPausar: ['pausar', 'Slide parado.'],
     btnSeguir: ['seguir', 'Rodando de novo.'],
     btnPular: ['pular', 'Pulou para a próxima.'],
     btnMostrarQR: ['mostrarCodigo', 'Código na tela.'],
     btnFecharQR: ['fecharCodigo', 'Código fechado.'],
-    btnRecarregar: ['recarregar', 'Mandei o telão recarregar.'],
+    btnRecarregar: ['recarregar', 'Mandei recarregar.'],
   };
-  Object.entries(comandos).forEach(([id, [acao, aviso]]) => {
+  Object.entries(COMANDOS).forEach(([id, [acao, aviso]]) => {
     el(id).addEventListener('click', async () => {
       await pedir('/api/painel/telao', { method: 'POST', body: JSON.stringify({ acao }) });
       recado('recadoTelao', aviso);
     });
   });
 
-  /* ------------------------------------------------------------ ajustes */
+  /* ---------------------------------------------------------- ajustes */
   async function carregarAjustes() {
     const dados = await (await pedir('/api/painel/ajustes')).json();
     ajustes = dados.ajustes;
-    marcarOpcao('opcoesTransicao', ajustes.transicao);
-    marcarOpcao('opcoesOrdem', ajustes.ordem);
+    nomeDaCasa(dados.nomeCasa);
+    marcar('opcTransicao', ajustes.transicao);
+    marcar('opcOrdem', ajustes.ordem);
     el('segundosPorFoto').value = ajustes.segundosPorFoto;
-    el('valorSegundos').textContent = ajustes.segundosPorFoto;
+    el('vSegundos').textContent = ajustes.segundosPorFoto;
     el('segundosCortina').value = ajustes.segundosCortina;
-    el('valorCortina').textContent = ajustes.segundosCortina;
+    el('vCortina').textContent = ajustes.segundosCortina;
     el('mostrarRecem').checked = ajustes.mostrarRecem !== false;
   }
 
-  function marcarOpcao(grupo, valor) {
-    el(grupo).querySelectorAll('.opcao').forEach((o) => {
-      o.classList.toggle('escolhida', o.dataset.valor === String(valor));
+  function marcar(grupo, valor) {
+    el(grupo).querySelectorAll('.escolha').forEach((o) => {
+      o.classList.toggle('marcada', o.dataset.valor === String(valor));
     });
   }
 
   async function salvar(mudanca, aviso) {
     const dados = await (await pedir('/api/painel/ajustes', {
-      method: 'PUT',
-      body: JSON.stringify(mudanca),
+      method: 'PUT', body: JSON.stringify(mudanca),
     })).json();
     ajustes = dados.ajustes;
     recado('recadoSlide', aviso);
   }
 
-  el('opcoesTransicao').addEventListener('click', (e) => {
-    const alvo = e.target.closest('.opcao');
-    if (!alvo) return;
-    marcarOpcao('opcoesTransicao', alvo.dataset.valor);
-    salvar({ transicao: alvo.dataset.valor }, 'Transição trocada no telão.');
+  [['opcTransicao', 'transicao', 'Transição trocada no telão.'],
+   ['opcOrdem', 'ordem', 'Ordem trocada no telão.']].forEach(([grupo, chave, aviso]) => {
+    el(grupo).addEventListener('click', (e) => {
+      const alvo = e.target.closest('.escolha');
+      if (!alvo) return;
+      marcar(grupo, alvo.dataset.valor);
+      salvar({ [chave]: alvo.dataset.valor }, aviso);
+    });
   });
 
-  el('opcoesOrdem').addEventListener('click', (e) => {
-    const alvo = e.target.closest('.opcao');
-    if (!alvo) return;
-    marcarOpcao('opcoesOrdem', alvo.dataset.valor);
-    salvar({ ordem: alvo.dataset.valor }, 'Ordem trocada no telão.');
-  });
+  [['segundosPorFoto', 'vSegundos', 'segundosPorFoto', 'Tempo de cada foto atualizado.'],
+   ['segundosCortina', 'vCortina', 'segundosCortina', 'Tempo do código atualizado.']]
+    .forEach(([campo, mostrador, chave, aviso]) => {
+      el(campo).addEventListener('input', (e) => { el(mostrador).textContent = e.target.value; });
+      el(campo).addEventListener('change', (e) => salvar({ [chave]: Number(e.target.value) }, aviso));
+    });
 
-  el('segundosPorFoto').addEventListener('input', (e) => {
-    el('valorSegundos').textContent = e.target.value;
-  });
-  el('segundosPorFoto').addEventListener('change', (e) => {
-    salvar({ segundosPorFoto: Number(e.target.value) }, 'Tempo de cada foto atualizado.');
-  });
+  el('mostrarRecem').addEventListener('change', (e) =>
+    salvar({ mostrarRecem: e.target.checked }, 'Selo atualizado.'));
 
-  el('segundosCortina').addEventListener('input', (e) => {
-    el('valorCortina').textContent = e.target.value;
-  });
-  el('segundosCortina').addEventListener('change', (e) => {
-    salvar({ segundosCortina: Number(e.target.value) }, 'Tempo do código atualizado.');
-  });
-
-  el('mostrarRecem').addEventListener('change', (e) => {
-    salvar({ mostrarRecem: e.target.checked }, 'Selo da foto nova atualizado.');
-  });
-
-  /* ------------------------------------------------------------- resumo */
+  /* ----------------------------------------------------------- resumo */
   async function carregarResumo() {
     if (!senha) return;
-    const dados = await (await pedir('/api/painel/resumo')).json();
-    const r = dados.resumo;
+    const { resumo: r } = await (await pedir('/api/painel/resumo')).json();
 
-    el('numeros').innerHTML = [
-      ['Fotos guardadas', r.total],
-      ['No telão agora', r.noTelao],
-      ['Fora do telão', r.ocultas],
-      ['Horário de pico', r.horaDePico ? `${r.horaDePico}h` : '—'],
-    ].map(([rotulo, valor]) => `<div class="numero"><strong>${valor}</strong><span>${rotulo}</span></div>`).join('');
+    el('numeros').textContent = '';
+    [['Fotos guardadas', r.total],
+     ['No telão agora', r.noTelao],
+     ['Fora do telão', r.ocultas],
+     ['Horário de pico', r.horaDePico ? `${r.horaDePico}h` : '—']]
+      .forEach(([rotulo, valor]) => {
+        const caixa = document.createElement('div');
+        caixa.className = 'numero';
+        const n = document.createElement('strong');
+        n.textContent = valor;
+        const t = document.createElement('span');
+        t.textContent = rotulo;
+        caixa.append(n, t);
+        el('numeros').appendChild(caixa);
+      });
 
-    desenharBarras('barrasDia', r.porDia.map((d) => [
-      d.dia.split('-').reverse().slice(0, 2).join('/'), d.n,
-    ]));
-    desenharBarras('barrasEfeito', r.porEfeito.map((e) => [e.efeito, e.n]));
+    barras('barrasDia', r.porDia.map((d) => [d.dia.split('-').reverse().slice(0, 2).join('/'), d.n]));
+    barras('barrasEfeito', r.porEfeito.map((e) => [e.efeito, e.n]));
   }
 
-  function desenharBarras(id, pares) {
-    const maior = Math.max(1, ...pares.map(([, n]) => n));
-    el(id).innerHTML = pares.length
-      ? pares.map(([rotulo, n]) => `
-          <div class="barra">
-            <span>${rotulo}</span>
-            <span class="trilho"><span class="cheio" style="width:${(n / maior) * 100}%"></span></span>
-            <span class="n">${n}</span>
-          </div>`).join('')
-      : '<p class="vazio">Ainda sem dados.</p>';
+  function barras(id, pares) {
+    const alvo = el(id);
+    alvo.textContent = '';
+    if (!pares.length) {
+      const vazio = document.createElement('p');
+      vazio.className = 'nada';
+      vazio.textContent = 'Ainda sem dados.';
+      alvo.appendChild(vazio);
+      return;
+    }
+    const maior = Math.max(...pares.map(([, n]) => n));
+    pares.forEach(([rotulo, n]) => {
+      const linha = document.createElement('div');
+      linha.className = 'barra';
+      const nome = document.createElement('span');
+      nome.textContent = rotulo;
+      const trilho = document.createElement('span');
+      trilho.className = 'trilho';
+      const cheio = document.createElement('span');
+      cheio.className = 'cheio';
+      cheio.style.width = `${(n / maior) * 100}%`;
+      trilho.appendChild(cheio);
+      const valor = document.createElement('span');
+      valor.className = 'n';
+      valor.textContent = n;
+      linha.append(nome, trilho, valor);
+      alvo.appendChild(linha);
+    });
   }
 
-  /* ------------------------------------------------------------- acervo */
-  el('btnBaixarTudo').addEventListener('click', () => baixarCom('/api/painel/zip'));
-  el('btnConsentimentos').addEventListener('click', () => baixarCom('/api/painel/consentimentos.csv'));
+  /* ----------------------------------------------------------- acervo */
+  el('btnBaixarTudo').addEventListener('click', () => baixar('/api/painel/zip'));
+  el('btnConsentimentos').addEventListener('click', () => baixar('/api/painel/consentimentos.csv'));
 
-  /* ------------------------------------------------------------- socket */
+  /* ----------------------------------------------------------- socket */
   function ligarSocket() {
+    if (typeof io !== 'function') return;
     const socket = io({ query: { tela: 'painel' } });
     socket.on('foto:nova', () => carregarFotos());
+    socket.on('telas:mudou', (n) => telasLigadas(n));
   }
 
   if (senha) entrar(senha);

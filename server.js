@@ -191,10 +191,24 @@ app.post('/api/painel/telao', exigirSenha, (req, res) => {
 });
 
 // ------------------------------------------------------------------- socket
+// quantas telas estão mostrando o slide agora — o painel avisa o dono
+let telasLigadas = 0;
+
 io.on('connection', (socket) => {
   const tela = socket.handshake.query.tela || 'desconhecida';
+  if (tela === 'totem') {
+    telasLigadas += 1;
+    io.emit('telas:mudou', telasLigadas);
+  }
   console.log(`[socket] ${tela} conectou (${io.engine.clientsCount} online)`);
+
+  socket.emit('telas:mudou', telasLigadas);
+
   socket.on('disconnect', () => {
+    if (tela === 'totem') {
+      telasLigadas = Math.max(0, telasLigadas - 1);
+      io.emit('telas:mudou', telasLigadas);
+    }
     console.log(`[socket] ${tela} saiu (${io.engine.clientsCount} online)`);
   });
 });

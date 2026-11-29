@@ -2,182 +2,212 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#ffffff" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#121110" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="robots" content="noindex" />
   <link rel="icon" href="/assets/favicon.png" type="image/png" />
-  <title>Painel — Natal no Jess Burger</title>
+  <title>Painel</title>
   <link rel="stylesheet" href="painel.css" />
 </head>
 <body>
-  <div class="testeira"></div>
 
   <!-- ============================== entrada ============================== -->
-  <section id="entrada">
-    <div class="entrada">
-      <h2>Painel da casa</h2>
-      <p>Para ver as fotos, mexer no telão e baixar o acervo.</p>
-      <input type="password" id="senha" placeholder="Senha do painel" autocomplete="current-password" />
-      <button class="botao largo" id="btnEntrar">Entrar</button>
-      <p class="recado erro" id="recadoEntrada"></p>
-    </div>
-  </section>
+  <div class="entrada-tela" id="telaEntrada">
+    <form class="entrada" id="formEntrada">
+      <p class="marca">Cabine</p>
+      <h1>Painel do estabelecimento</h1>
+      <p>Fotos, telão e acervo da noite.</p>
+      <input type="password" id="senha" placeholder="Senha" autocomplete="current-password" />
+      <button class="botao forte cheio" type="submit">Entrar</button>
+      <p class="recado ruim" id="recadoEntrada" style="margin-top:12px"></p>
+    </form>
+  </div>
 
   <!-- =============================== painel =============================== -->
-  <main id="painel" class="escondido">
+  <div class="app" id="app">
+
     <header class="topo">
-      <div>
-        <h1>Painel da casa</h1>
-        <p class="sub" id="subTopo">Natal no Jess Burger</p>
-      </div>
-      <button class="botao claro" id="btnSair">Sair</button>
+      <span class="casa" id="casaTopo">Painel</span>
+      <span class="pulso" id="pulso">sem telão</span>
     </header>
 
-    <div class="caixa">
-      <nav class="abas">
-        <button class="aba ativa" data-aba="fotos">Fotos</button>
-        <button class="aba" data-aba="telao">Telão ao vivo</button>
-        <button class="aba" data-aba="slide">Slide</button>
-        <button class="aba" data-aba="resumo">Resumo</button>
-        <button class="aba" data-aba="acervo">Acervo</button>
-      </nav>
+    <nav class="navegacao">
+      <div class="so-computador">
+        <p class="casa" id="casaBarra">Painel</p>
+        <span class="pulso" id="pulsoBarra">sem telão</span>
+      </div>
+      <button class="aqui" data-vai="fotos">Fotos</button>
+      <button data-vai="telao">Telão</button>
+      <button data-vai="slide">Slide</button>
+      <button data-vai="resumo">Resumo</button>
+      <button data-vai="acervo">Acervo</button>
+      <div class="so-computador rodape-barra">
+        <button class="botao miudo cheio" id="btnSair">Sair</button>
+      </div>
+    </nav>
 
-      <!-- ------------------------------ fotos ------------------------------ -->
-      <section class="painel-aba ativa" data-aba="fotos">
-        <div class="filtros">
-          <button class="opcao escolhida" data-filtro="telao">No telão</button>
-          <button class="opcao" data-filtro="ocultas">Fora do telão</button>
-          <button class="opcao" data-filtro="todas">Todas</button>
+    <main class="conteudo">
+
+      <!-- ----------------------------- fotos ----------------------------- -->
+      <section class="secao aqui" data-secao="fotos">
+        <h2>Fotos</h2>
+        <p class="intro">Tudo o que foi tirado, desde o primeiro dia. Tirar do telão esconde a foto do slide e mantém o arquivo guardado.</p>
+
+        <div class="comando">
+          <div class="filtros">
+            <button class="escolha marcada" data-filtro="telao">No telão</button>
+            <button class="escolha" data-filtro="fora">Fora</button>
+            <button class="escolha" data-filtro="todas">Todas</button>
+          </div>
+          <div class="linha-selecao">
+            <span class="quantas" id="quantas">Toque nas fotos para escolher</span>
+            <button class="botao miudo" id="btnTudo">Marcar tudo</button>
+          </div>
         </div>
 
-        <div class="barra-fotos">
-          <span class="conta" id="contaSelecao">Toque nas fotos para escolher</span>
-          <button class="botao claro miudo" id="btnTudo">Marcar tudo</button>
-        </div>
-
-        <div class="linha-botoes acoes escondido" id="acoesFotos">
-          <button class="botao miudo" id="btnBaixarSel">Baixar</button>
-          <button class="botao claro miudo" id="btnFixar">Fixar no telão</button>
-          <button class="botao claro miudo" id="btnDevolver">Devolver</button>
-          <button class="botao perigo miudo" id="btnTirar">Tirar do telão</button>
+        <div class="fila acoes sumiu" id="acoes">
+          <button class="botao forte miudo" id="btnBaixarSel">Baixar</button>
+          <button class="botao miudo" id="btnFixar">Fixar no telão</button>
+          <button class="botao miudo" id="btnDevolver">Devolver</button>
+          <button class="botao risco miudo" id="btnTirar">Tirar do telão</button>
         </div>
 
         <p class="recado" id="recadoFotos"></p>
         <div class="grade" id="grade"></div>
-        <p class="vazio escondido" id="semFotos">Nenhuma foto por aqui ainda.</p>
+        <p class="nada sumiu" id="semFotos">Nenhuma foto por aqui ainda.</p>
       </section>
 
-      <!-- ------------------------------ telão ------------------------------ -->
-      <section class="painel-aba" data-aba="telao">
-        <div class="bloco">
-          <h2>Controle do telão</h2>
-          <p class="dica">
-            Funciona na hora, sem mexer no computador do totem. Serve para
-            segurar a foto de um aniversário, chamar gente nova ou destravar
-            a tela se ela travar.
-          </p>
-          <div class="linha-botoes">
-            <button class="botao" id="btnPausar">Pausar o slide</button>
-            <button class="botao claro" id="btnSeguir">Voltar a rodar</button>
-            <button class="botao claro" id="btnPular">Pular para a próxima</button>
+      <!-- ----------------------------- telão ----------------------------- -->
+      <section class="secao" data-secao="telao">
+        <h2>Telão ao vivo</h2>
+        <p class="intro">Comandos que chegam na hora, sem precisar tocar no computador do totem nem na televisão.</p>
+
+        <div class="caixa">
+          <h3>Slide</h3>
+          <p class="nota">Útil para segurar a foto de um aniversário ou destravar a tela.</p>
+          <div class="fila">
+            <button class="botao" id="btnPausar">Pausar</button>
+            <button class="botao" id="btnSeguir">Voltar a rodar</button>
+            <button class="botao" id="btnPular">Pular</button>
           </div>
-          <div class="linha-botoes" style="margin-top:9px">
-            <button class="botao claro" id="btnMostrarQR">Mostrar o código agora</button>
-            <button class="botao claro" id="btnFecharQR">Fechar o código</button>
-            <button class="botao claro" id="btnRecarregar">Recarregar o telão</button>
+        </div>
+
+        <div class="caixa">
+          <h3>Código na tela</h3>
+          <p class="nota">Chama gente nova sem esperar o rodízio normal.</p>
+          <div class="fila">
+            <button class="botao" id="btnMostrarQR">Mostrar agora</button>
+            <button class="botao" id="btnFecharQR">Fechar</button>
+            <button class="botao" id="btnRecarregar">Recarregar o telão</button>
           </div>
-          <p class="recado ok" id="recadoTelao"></p>
+          <p class="recado" id="recadoTelao" style="margin-top:14px"></p>
         </div>
       </section>
 
-      <!-- ------------------------------ slide ------------------------------ -->
-      <section class="painel-aba" data-aba="slide">
-        <div class="bloco">
-          <h2>Como as fotos trocam</h2>
-          <p class="dica">Muda no telão no mesmo instante em que você escolhe.</p>
+      <!-- ----------------------------- slide ----------------------------- -->
+      <section class="secao" data-secao="slide">
+        <h2>Slide</h2>
+        <p class="intro">Muda no telão no mesmo instante em que você escolhe.</p>
+
+        <div class="caixa">
+          <h3>Como as fotos trocam</h3>
 
           <div class="campo">
             <label>Transição</label>
-            <div class="opcoes" id="opcoesTransicao">
-              <button class="opcao" data-valor="fade">Dissolve</button>
-              <button class="opcao" data-valor="corte">Corte seco</button>
-              <button class="opcao" data-valor="deslizar">Deslizar</button>
-              <button class="opcao" data-valor="empurrar">Empurrar</button>
-              <button class="opcao" data-valor="zoom">Zoom lento</button>
+            <div class="escolhas" id="opcTransicao">
+              <button class="escolha" data-valor="fade">Dissolve</button>
+              <button class="escolha" data-valor="corte">Corte seco</button>
+              <button class="escolha" data-valor="deslizar">Deslizar</button>
+              <button class="escolha" data-valor="empurrar">Empurrar</button>
+              <button class="escolha" data-valor="zoom">Zoom lento</button>
             </div>
           </div>
 
           <div class="campo">
-            <label>Cada foto fica <span class="valor" id="valorSegundos">6</span> segundos</label>
+            <label>Cada foto fica <span class="num" id="vSegundos">6</span> segundos</label>
             <input type="range" id="segundosPorFoto" min="3" max="20" step="1" />
           </div>
 
           <div class="campo">
             <label>Ordem</label>
-            <div class="opcoes" id="opcoesOrdem">
-              <button class="opcao" data-valor="recentes">Mais novas primeiro</button>
-              <button class="opcao" data-valor="antigas">Mais antigas primeiro</button>
-              <button class="opcao" data-valor="aleatoria">Embaralhada</button>
+            <div class="escolhas" id="opcOrdem">
+              <button class="escolha" data-valor="recentes">Mais novas primeiro</button>
+              <button class="escolha" data-valor="antigas">Mais antigas primeiro</button>
+              <button class="escolha" data-valor="aleatoria">Embaralhada</button>
             </div>
           </div>
         </div>
 
-        <div class="bloco">
-          <h2>Código na tela</h2>
+        <div class="caixa">
+          <h3>Código e selo</h3>
           <div class="campo">
-            <label>O código fica <span class="valor" id="valorCortina">25</span> segundos antes de voltar o slide</label>
+            <label>O código fica <span class="num" id="vCortina">25</span> segundos na tela</label>
             <input type="range" id="segundosCortina" min="10" max="60" step="5" />
           </div>
           <div class="campo">
-            <label class="interruptor">
+            <label class="chave">
               <input type="checkbox" id="mostrarRecem" />
-              <span>Marcar a foto que acabou de chegar com o selo vermelho</span>
+              <span>Marcar a foto que acabou de chegar</span>
             </label>
           </div>
-          <p class="recado ok" id="recadoSlide"></p>
+          <p class="recado" id="recadoSlide" style="margin-top:14px"></p>
         </div>
       </section>
 
-      <!-- ------------------------------ resumo ----------------------------- -->
-      <section class="painel-aba" data-aba="resumo">
-        <div class="bloco">
-          <h2>Como está indo</h2>
-          <div class="numeros" id="numeros"></div>
-          <h2 style="margin-top:18px">Fotos por dia</h2>
-          <div class="barras" id="barrasDia"></div>
-          <h2 style="margin-top:18px">Efeitos mais usados</h2>
-          <div class="barras" id="barrasEfeito"></div>
+      <!-- ----------------------------- resumo ---------------------------- -->
+      <section class="secao" data-secao="resumo">
+        <h2>Resumo</h2>
+        <p class="intro">Como a cabine está indo.</p>
+
+        <div class="numeros" id="numeros"></div>
+
+        <div class="caixa">
+          <h3>Fotos por dia</h3>
+          <div class="barras" id="barrasDia" style="margin-top:14px"></div>
+        </div>
+
+        <div class="caixa">
+          <h3>Efeitos mais usados</h3>
+          <div class="barras" id="barrasEfeito" style="margin-top:14px"></div>
         </div>
       </section>
 
-      <!-- ------------------------------ acervo ----------------------------- -->
-      <section class="painel-aba" data-aba="acervo">
-        <div class="bloco">
-          <h2>Baixar</h2>
-          <p class="dica">
-            As fotos ficam guardadas no computador do totem e não se apagam
-            sozinhas. Vale baixar uma cópia no fim de cada noite.
-          </p>
-          <div class="linha-botoes">
-            <button class="botao" id="btnBaixarTudo">Baixar todas as fotos</button>
-            <button class="botao claro" id="btnConsentimentos">Baixar o registro de autorizações</button>
+      <!-- ----------------------------- acervo ---------------------------- -->
+      <section class="secao" data-secao="acervo">
+        <h2>Acervo</h2>
+        <p class="intro">As fotos ficam guardadas e não se apagam sozinhas. Ainda assim, vale baixar uma cópia no fim de cada noite.</p>
+
+        <div class="caixa">
+          <h3>Baixar</h3>
+          <div class="fila">
+            <button class="botao forte" id="btnBaixarTudo">Todas as fotos</button>
+            <button class="botao" id="btnConsentimentos">Registro de autorizações</button>
           </div>
         </div>
 
-        <div class="bloco">
-          <h2>Autorização de imagem</h2>
-          <p class="dica">
-            Cada foto só entra depois da pessoa aceitar o termo, e o aceite fica
-            gravado com data e versão. O arquivo de autorizações é a planilha que
-            comprova isso, caso alguém questione uma publicação.
+        <div class="caixa">
+          <h3>Autorização de imagem</h3>
+          <p class="nota">
+            Nenhuma foto entra sem a pessoa aceitar o termo, e o aceite fica gravado
+            com data e versão. O registro de autorizações é a planilha que comprova
+            isso, caso alguém questione uma publicação.
           </p>
-          <p class="dica">
-            Para tirar uma foto do telão a pedido de alguém, use a aba Fotos:
-            a imagem sai da tela mas o registro continua guardado.
+          <p class="nota" style="margin-bottom:0">
+            Para atender o pedido de alguém que não quer mais aparecer, use a aba
+            Fotos: a imagem sai do telão e o registro continua guardado.
           </p>
         </div>
+
+        <div class="caixa">
+          <h3>Sair</h3>
+          <p class="nota">Encerra a sessão neste aparelho.</p>
+          <button class="botao" id="btnSairAcervo">Sair do painel</button>
+        </div>
       </section>
-    </div>
-  </main>
+
+    </main>
+  </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="painel.js"></script>
