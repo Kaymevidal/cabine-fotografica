@@ -60,8 +60,11 @@ const ok = (n, c, d = '') => { console.log(`${c ? 'OK  ' : 'FALHOU '} ${n}${d ? 
   // registro de autorizacoes continua
   const r4 = await fetch(`${BASE}/api/painel/consentimentos.csv?senha=${SENHA}`);
   const csv = await r4.text();
-  ok('csv de autorizacoes responde', r4.status === 200 && csv.split('\n').length === 4,
-    `${csv.split('\n').length} linhas`);
+  const linhas = csv.trim().split('\n');
+  ok('csv de autorizacoes responde', r4.status === 200 && linhas.length >= 4,
+    `${linhas.length} linhas`);
+  ok('csv tem a coluna que diz se pode publicar',
+    linhas[0].includes('pode_publicar') && /sim|nao/.test(linhas[1]));
 
   process.exit(global.ruim ? 1 : 0);
 })();
