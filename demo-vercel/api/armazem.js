@@ -21,9 +21,20 @@
  */
 
 const URL_BANCO = process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
-const TOKEN_BLOB = process.env.BLOB_READ_WRITE_TOKEN || '';
 
-const TIPO = URL_BANCO ? 'postgres' : TOKEN_BLOB ? 'blob' : 'memoria';
+/* Duas geracoes do Vercel Blob convivem:
+   - a antiga punha BLOB_READ_WRITE_TOKEN no ambiente e o SDK exigia ele;
+   - a nova so publica BLOB_STORE_ID e a funcao se autentica sozinha, sem
+     token estatico nenhum.
+   Reconhecer so a primeira era o que mantinha isto em "memoria" mesmo com
+   o store ja conectado ao projeto. */
+const TOKEN_BLOB = process.env.BLOB_READ_WRITE_TOKEN || '';
+const TEM_BLOB = Boolean(TOKEN_BLOB || process.env.BLOB_STORE_ID);
+
+const TIPO = URL_BANCO ? 'postgres' : TEM_BLOB ? 'blob' : 'memoria';
+
+/* Sem token, o SDK resolve a credencial sozinho: passar token vazio quebra. */
+const comToken = (opcoes) => (TOKEN_BLOB ? { ...opcoes, token: TOKEN_BLOB } : opcoes);
 
 const AJUSTES_PADRAO = {
   // fade corte deslizar empurrar zoom cortina cartao estouro subir
@@ -123,7 +134,7 @@ async function lerBlob({ fresco = false } = {}) {
   const vazio = { ajustes: { ...AJUSTES_PADRAO }, fotos: [], presencas: {} };
   try {
     if (!cacheBlob.url) {
-      const { blobs } = await sdk().list({ prefix: CAMINHO_ESTADO, limit: 1, token: TOKEN_BLOB });
+      const { blobs } = await sdk().list(comToken({ prefix: CAMINHO_ESTADO, limit: 1 }));
       cacheBlob.url = blobs.length ? blobs[0].url : '';
     }
     if (!cacheBlob.url) { cacheBlob.estado = vazio; cacheBlob.em = Date.now(); return vazio; }
@@ -145,14 +156,13 @@ async function lerBlob({ fresco = false } = {}) {
 }
 
 async function gravarBlob(estado) {
-  const { url } = await sdk().put(CAMINHO_ESTADO, JSON.stringify(estado), {
+  const { url } = await sdk().put(CAMINHO_ESTADO, JSON.stringify(estado), comToken({
     access: 'public',
     addRandomSuffix: false,
     allowOverwrite: true,
     contentType: 'application/json',
     cacheControlMaxAge: 0,
-    token: TOKEN_BLOB,
-  });
+  }));
   cacheBlob.url = url;
   cacheBlob.estado = estado;
   cacheBlob.em = Date.now();
@@ -217,12 +227,11 @@ async function inserir(foto) {
   }
   if (TIPO === 'blob') {
     const extensao = foto.tipo === 'image/png' ? 'png' : 'jpg';
-    const { url } = await sdk().put(`fotos/${foto.id}.${extensao}`, foto.buffer, {
+    const { url } = await sdk().put(`fotos/${foto.id}.${extensao}`, foto.buffer, comToken({
       access: 'public',
       addRandomSuffix: false,
       contentType: foto.tipo,
-      token: TOKEN_BLOB,
-    });
+    }));
     // relê na hora de gravar: duas pessoas tirando foto ao mesmo tempo é o
     // caso normal numa fila de totem, e a segunda não pode apagar a primeira
     const estado = await lerBlob({ fresco: true });
@@ -402,8 +411,37 @@ async function saude() {
   return base;
 }
 
+/* Existir variavel nao prova que grava. Isto grava um arquivinho, le de
+   volta e compara: e a unica resposta honesta para "esta guardando?". */
+async function provaDeEscrita() {
+  if (TIPO === 'memoria') return { ok: false, motivo: 'sem armazenamento ligado' };
+  const marca = `prova-${Date.now()}`;
+  try {
+    if (TIPO === 'blob') {
+      const { url } = await sdk().put('prova.txt', marca, comToken({
+        access: 'public',
+        addRandomSuffix: false,
+        allowOverwrite: true,
+        contentType: 'text/plain',
+        cacheControlMaxAge: 0,
+      }));
+      const lido = await (await fetch(`${url}?v=${Date.now()}`, { cache: 'no-store' })).text();
+      return { ok: lido === marca, escrito: marca, lido };
+    }
+    await preparar();
+    await sql('INSERT INTO ajustes (chave, valor) VALUES ($1, $2::jsonb) '
+      + 'ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor',
+    ['prova', JSON.stringify(marca)]);
+    const { rows } = await sql("SELECT valor FROM ajustes WHERE chave = 'prova'");
+    return { ok: rows.length > 0 && rows[0].valor === marca, escrito: marca };
+  } catch (erro) {
+    return { ok: false, erro: erro.message };
+  }
+}
+
 module.exports = {
   TIPO,
+  provaDeEscrita,
   AJUSTES_PADRAO,
   listar,
   inserir,

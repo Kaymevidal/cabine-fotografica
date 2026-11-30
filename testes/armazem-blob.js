@@ -106,6 +106,9 @@ servidor.listen(0, async () => {
   ok('diag confirma que guarda de verdade',
     saude.guarda_de_verdade === true && saude.fotos_guardadas === 3, JSON.stringify(saude));
 
+  const prova = await outro.provaDeEscrita();
+  ok('prova de escrita faz ida e volta', prova.ok === true, JSON.stringify(prova));
+
   servidor.close();
   process.exit(global.ruim ? 1 : 0);
 });

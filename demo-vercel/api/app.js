@@ -165,9 +165,12 @@ async function presenca(req, res) {
 }
 
 /* Diagnóstico honesto: onde as fotos estão indo e se chegaram lá. */
-async function diag(_req, res) {
+async function diag(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  return res.status(200).json(await armazem.saude());
+  const saude = await armazem.saude();
+  // /api/diag?prova=1 grava de verdade e le de volta
+  if (req.query && req.query.prova) saude.prova_de_escrita = await armazem.provaDeEscrita();
+  return res.status(200).json(saude);
 }
 
 async function painel(req, res, sub) {
