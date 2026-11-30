@@ -378,6 +378,12 @@ async function saude() {
   const base = {
     armazenamento: TIPO,
     guarda_de_verdade: TIPO !== 'memoria',
+    /* Só os NOMES das variáveis que a função enxerga — nunca os valores.
+       Serve para descobrir, de fora, se o token do armazenamento chegou
+       mesmo e com que nome, em vez de ficar adivinhando pelo painel. */
+    variaveis_vistas: Object.keys(process.env)
+      .filter((k) => /BLOB|POSTGRES|DATABASE|NEON|SUPABASE/i.test(k))
+      .sort(),
   };
   if (TIPO === 'memoria') {
     base.aviso = 'As fotos NAO estao sendo guardadas: vivem na memoria da funcao '
