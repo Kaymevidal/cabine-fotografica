@@ -6,6 +6,9 @@ const Module = require('module');
 
 const loja = new Map();                    // pathname -> { corpo, tipo }
 let baseUrl = '';
+/* O store do Kayo foi criado com acesso privado, que e o certo para foto
+   de cliente. O dublê recusa acesso errado do mesmo jeito que o servico. */
+const ACESSO = 'private';
 
 const servidor = http.createServer((req, res) => {
   const caminho = decodeURIComponent(req.url.split('?')[0].replace(/^\//, ''));
@@ -17,7 +20,9 @@ const servidor = http.createServer((req, res) => {
 
 const falso = {
   async put(pathname, corpo, opcoes = {}) {
-    if (!opcoes.token) throw new Error('put sem token');
+    if (opcoes.access !== ACESSO) {
+      throw new Error(`Cannot use ${opcoes.access} access on a ${ACESSO} store.`);
+    }
     if (loja.has(pathname) && !opcoes.allowOverwrite) {
       throw new Error(`blob ja existe: ${pathname}`);
     }
@@ -27,8 +32,25 @@ const falso = {
     });
     return { url: `${baseUrl}/${pathname}`, pathname };
   },
-  async list({ prefix = '', limit = 1000, token } = {}) {
-    if (!token) throw new Error('list sem token');
+
+  /* num store privado a URL sozinha nao abre: o SDK le por aqui */
+  async get(caminhoOuUrl, opcoes = {}) {
+    if (opcoes.access !== ACESSO) {
+      throw new Error(`Cannot use ${opcoes.access} access on a ${ACESSO} store.`);
+    }
+    const caminho = caminhoOuUrl.startsWith('http')
+      ? decodeURIComponent(new URL(caminhoOuUrl).pathname.replace(/^\//, ''))
+      : caminhoOuUrl;
+    const item = loja.get(caminho);
+    if (!item) throw new Error(`Vercel Blob: The requested blob was not found`);
+    return {
+      statusCode: 200,
+      stream: new Blob([item.corpo]).stream(),
+      blob: { url: `${baseUrl}/${caminho}`, pathname: caminho, contentType: item.tipo },
+    };
+  },
+
+  async list({ prefix = '', limit = 1000 } = {}) {
     const blobs = [...loja.keys()]
       .filter((p) => p.startsWith(prefix))
       .slice(0, limit)
@@ -47,7 +69,9 @@ const ok = (n, c, d = '') => { console.log(`${c ? 'OK  ' : 'FALHOU '} ${n}${d ? 
 
 servidor.listen(0, async () => {
   baseUrl = `http://localhost:${servidor.address().port}`;
-  process.env.BLOB_READ_WRITE_TOKEN = 'vercel_blob_fingido';
+  // a geracao nova nao usa token: so o id do store
+  delete process.env.BLOB_READ_WRITE_TOKEN;
+  process.env.BLOB_STORE_ID = 'store_fingido';
   delete process.env.DATABASE_URL;
   delete process.env.POSTGRES_URL;
 
@@ -75,9 +99,9 @@ servidor.listen(0, async () => {
   ok('nenhuma veio com bytes na lista', lista.every((f) => f.buffer === undefined));
 
   const img = await armazem.imagem(ids[0]);
-  ok('imagem aponta para a CDN', Boolean(img && img.redirecionar), JSON.stringify(img));
-  const baixada = await fetch(img.redirecionar);
-  ok('a URL serve a imagem certa', (await baixada.text()) === 'imagem-gorro');
+  ok('imagem privada volta pela funcao, nao por URL aberta',
+    Boolean(img && img.buffer && !img.redirecionar));
+  ok('a imagem volta igual', img.buffer.toString() === 'imagem-gorro', img.buffer.toString());
 
   await armazem.guardarAjustes({ transicao: 'cortina', segundosPorFoto: 9, lixo: 'ignora' });
   const a1 = await armazem.ajustes();

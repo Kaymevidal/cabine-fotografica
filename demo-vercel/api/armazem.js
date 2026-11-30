@@ -36,6 +36,12 @@ const TIPO = URL_BANCO ? 'postgres' : TEM_BLOB ? 'blob' : 'memoria';
 /* Sem token, o SDK resolve a credencial sozinho: passar token vazio quebra. */
 const comToken = (opcoes) => (TOKEN_BLOB ? { ...opcoes, token: TOKEN_BLOB } : opcoes);
 
+/* Store privado e o certo aqui: foto de cliente nao deve ficar numa URL
+   publica que qualquer um abre. O consentimento que a pessoa assinou fala
+   em telao e, se ela marcar, Instagram — nao em link aberto na internet.
+   Quem tiver um store publico pode trocar com BLOB_ACESSO=public. */
+const ACESSO = process.env.BLOB_ACESSO === 'public' ? 'public' : 'private';
+
 const AJUSTES_PADRAO = {
   // fade corte deslizar empurrar zoom cortina cartao estouro subir
   transicao: 'fade',
@@ -133,15 +139,11 @@ async function lerBlob({ fresco = false } = {}) {
   if (!fresco && cacheBlob.estado && Date.now() - cacheBlob.em < 1000) return cacheBlob.estado;
   const vazio = { ajustes: { ...AJUSTES_PADRAO }, fotos: [], presencas: {} };
   try {
-    if (!cacheBlob.url) {
-      const { blobs } = await sdk().list(comToken({ prefix: CAMINHO_ESTADO, limit: 1 }));
-      cacheBlob.url = blobs.length ? blobs[0].url : '';
-    }
-    if (!cacheBlob.url) { cacheBlob.estado = vazio; cacheBlob.em = Date.now(); return vazio; }
-    // ?v= fura o cache de borda: o telão precisa da lista de agora
-    const r = await fetch(`${cacheBlob.url}?v=${Date.now()}`, { cache: 'no-store' });
-    if (!r.ok) throw new Error(`estado.json respondeu ${r.status}`);
-    const lido = await r.json();
+    /* get() em vez de fetch na URL: num store privado a URL sozinha nao
+       abre, e useCache: false garante a lista de agora, nao a de ha pouco. */
+    const r = await sdk().get(CAMINHO_ESTADO, comToken({ access: ACESSO, useCache: false }));
+    const texto = await new Response(r.stream).text();
+    const lido = JSON.parse(texto);
     cacheBlob.estado = {
       ajustes: { ...AJUSTES_PADRAO, ...(lido.ajustes || {}) },
       fotos: Array.isArray(lido.fotos) ? lido.fotos : [],
@@ -150,14 +152,20 @@ async function lerBlob({ fresco = false } = {}) {
     cacheBlob.em = Date.now();
     return cacheBlob.estado;
   } catch (erro) {
-    if (cacheBlob.estado) return cacheBlob.estado;   // não apaga a galeria por uma leitura ruim
+    // ainda nao existe estado.json: acervo vazio, nao e erro
+    if (/not ?found/i.test(erro.message || '')) {
+      cacheBlob.estado = vazio;
+      cacheBlob.em = Date.now();
+      return vazio;
+    }
+    if (cacheBlob.estado) return cacheBlob.estado;   // nao apaga a galeria por uma leitura ruim
     throw erro;
   }
 }
 
 async function gravarBlob(estado) {
   const { url } = await sdk().put(CAMINHO_ESTADO, JSON.stringify(estado), comToken({
-    access: 'public',
+    access: ACESSO,
     addRandomSuffix: false,
     allowOverwrite: true,
     contentType: 'application/json',
@@ -227,15 +235,16 @@ async function inserir(foto) {
   }
   if (TIPO === 'blob') {
     const extensao = foto.tipo === 'image/png' ? 'png' : 'jpg';
-    const { url } = await sdk().put(`fotos/${foto.id}.${extensao}`, foto.buffer, comToken({
-      access: 'public',
+    const caminho = `fotos/${foto.id}.${extensao}`;
+    const { url } = await sdk().put(caminho, foto.buffer, comToken({
+      access: ACESSO,
       addRandomSuffix: false,
       contentType: foto.tipo,
     }));
     // relê na hora de gravar: duas pessoas tirando foto ao mesmo tempo é o
     // caso normal numa fila de totem, e a segunda não pode apagar a primeira
     const estado = await lerBlob({ fresco: true });
-    estado.fotos.unshift({ ...semBytes(foto), url });
+    estado.fotos.unshift({ ...semBytes(foto), url, caminho, tipo: foto.tipo });
     await gravarBlob(estado);
     return;
   }
@@ -253,7 +262,12 @@ async function imagem(id) {
   }
   if (TIPO === 'blob') {
     const achada = (await lerBlob()).fotos.find((f) => f.id === id);
-    return achada ? { redirecionar: achada.url } : null;
+    if (!achada) return null;
+    // store publico: deixa a tela buscar na CDN, sem passar pela funcao
+    if (ACESSO === 'public') return { redirecionar: achada.url };
+    const r = await sdk().get(achada.caminho || achada.url, comToken({ access: ACESSO }));
+    const bytes = Buffer.from(await new Response(r.stream).arrayBuffer());
+    return { buffer: bytes, tipo: achada.tipo || 'image/jpeg' };
   }
   const f = memoria.fotos.find((x) => x.id === id);
   return f ? { buffer: f.buffer, tipo: f.tipo } : null;
@@ -386,6 +400,7 @@ async function telasVivas() {
 async function saude() {
   const base = {
     armazenamento: TIPO,
+    acesso: TIPO === 'blob' ? ACESSO : undefined,
     guarda_de_verdade: TIPO !== 'memoria',
     /* Só os NOMES das variáveis que a função enxerga — nunca os valores.
        Serve para descobrir, de fora, se o token do armazenamento chegou
@@ -418,15 +433,16 @@ async function provaDeEscrita() {
   const marca = `prova-${Date.now()}`;
   try {
     if (TIPO === 'blob') {
-      const { url } = await sdk().put('prova.txt', marca, comToken({
-        access: 'public',
+      await sdk().put('prova.txt', marca, comToken({
+        access: ACESSO,
         addRandomSuffix: false,
         allowOverwrite: true,
         contentType: 'text/plain',
         cacheControlMaxAge: 0,
       }));
-      const lido = await (await fetch(`${url}?v=${Date.now()}`, { cache: 'no-store' })).text();
-      return { ok: lido === marca, escrito: marca, lido };
+      const r = await sdk().get('prova.txt', comToken({ access: ACESSO, useCache: false }));
+      const lido = await new Response(r.stream).text();
+      return { ok: lido === marca, acesso: ACESSO, escrito: marca, lido };
     }
     await preparar();
     await sql('INSERT INTO ajustes (chave, valor) VALUES ($1, $2::jsonb) '
