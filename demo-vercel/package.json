@@ -4,7 +4,7 @@
   "type": "commonjs",
   "dependencies": {
     "qrcode": "^1.5.4",
-    "@vercel/blob": "^1.0.0",
+    "@vercel/blob": "^2.9.0",
     "pg": "^8.13.1"
   }
 }
