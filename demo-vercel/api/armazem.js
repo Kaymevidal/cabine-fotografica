@@ -142,6 +142,14 @@ async function lerBlob({ fresco = false } = {}) {
     /* get() em vez de fetch na URL: num store privado a URL sozinha nao
        abre, e useCache: false garante a lista de agora, nao a de ha pouco. */
     const r = await sdk().get(CAMINHO_ESTADO, comToken({ access: ACESSO, useCache: false }));
+    /* 304 vem sem corpo (stream nulo): nada mudou desde a ultima leitura.
+       Sem este desvio a leitura estourava com "reading 'stream' of null". */
+    if (!r || !r.stream) {
+      if (cacheBlob.estado) { cacheBlob.em = Date.now(); return cacheBlob.estado; }
+      cacheBlob.estado = vazio;
+      cacheBlob.em = Date.now();
+      return vazio;
+    }
     const texto = await new Response(r.stream).text();
     const lido = JSON.parse(texto);
     cacheBlob.estado = {
@@ -265,7 +273,9 @@ async function imagem(id) {
     if (!achada) return null;
     // store publico: deixa a tela buscar na CDN, sem passar pela funcao
     if (ACESSO === 'public') return { redirecionar: achada.url };
-    const r = await sdk().get(achada.caminho || achada.url, comToken({ access: ACESSO }));
+    const r = await sdk().get(achada.caminho || achada.url,
+      comToken({ access: ACESSO, useCache: false }));
+    if (!r || !r.stream) return null;
     const bytes = Buffer.from(await new Response(r.stream).arrayBuffer());
     return { buffer: bytes, tipo: achada.tipo || 'image/jpeg' };
   }
@@ -441,7 +451,7 @@ async function provaDeEscrita() {
         cacheControlMaxAge: 0,
       }));
       const r = await sdk().get('prova.txt', comToken({ access: ACESSO, useCache: false }));
-      const lido = await new Response(r.stream).text();
+      const lido = r && r.stream ? await new Response(r.stream).text() : '(sem corpo)';
       return { ok: lido === marca, acesso: ACESSO, escrito: marca, lido };
     }
     await preparar();
