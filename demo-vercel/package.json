@@ -5,6 +5,7 @@
   "dependencies": {
     "qrcode": "^1.5.4",
     "@vercel/blob": "^2.9.0",
-    "pg": "^8.13.1"
+    "pg": "^8.13.1",
+    "archiver": "^7.0.1"
   }
 }

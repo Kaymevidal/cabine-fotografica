@@ -283,6 +283,17 @@ async function imagem(id) {
   return f ? { buffer: f.buffer, tipo: f.tipo } : null;
 }
 
+/** sempre bytes, qualquer que seja o armazenamento — usado pelo zip */
+async function bytesDaFoto(id) {
+  const achada = await imagem(id);
+  if (!achada) return null;
+  if (achada.buffer) return { buffer: achada.buffer, tipo: achada.tipo };
+  // store publico: a imagem mora numa URL aberta, entao basta buscar
+  const r = await fetch(achada.redirecionar);
+  if (!r.ok) return null;
+  return { buffer: Buffer.from(await r.arrayBuffer()), tipo: 'image/jpeg' };
+}
+
 async function ajustes() {
   if (TIPO === 'postgres') {
     await preparar();
@@ -467,6 +478,7 @@ async function provaDeEscrita() {
 
 module.exports = {
   TIPO,
+  bytesDaFoto,
   provaDeEscrita,
   AJUSTES_PADRAO,
   listar,

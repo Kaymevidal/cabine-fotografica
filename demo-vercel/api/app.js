@@ -271,11 +271,46 @@ async function painel(req, res, sub) {
     return res.status(200).send(linhas.map((l) => l.join(',')).join('\n'));
   }
 
-  if (sub === 'zip') {
-    return res.status(501).json({
-      ok: false,
-      erro: 'O download em lote existe no sistema instalado, onde as fotos ficam em disco.',
+  /* Baixar as fotos. Antes isto respondia 501 — so existia no sistema
+     instalado, onde as fotos ficam em disco. Agora que elas ficam num
+     store de verdade, o zip e montado aqui e vai saindo enquanto e
+     montado, sem juntar tudo na memoria da funcao antes. */
+  if (sub === 'zip' && req.method === 'GET') {
+    const pedidos = String((req.query && req.query.ids) || '').split(',').filter(Boolean);
+    const todas = await armazem.listar();
+    const escolhidas = pedidos.length
+      ? todas.filter((f) => pedidos.includes(f.id))
+      : todas;
+
+    if (!escolhidas.length) {
+      return res.status(404).json({ ok: false, erro: 'Nenhuma foto para baixar.' });
+    }
+
+    const archiver = require('archiver');
+    const dia = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition',
+      `attachment; filename="fotos-${NOME_CASA.toLowerCase().replace(/\s+/g, '-')}-${dia}.zip"`);
+
+    const zip = archiver('zip', { zlib: { level: 1 } });   // JPEG ja vem comprimido
+    zip.on('error', (erro) => {
+      console.error('[painel] zip falhou:', erro.message);
+      res.destroy();
     });
+    zip.pipe(res);
+
+    for (const foto of escolhidas) {
+      const bytes = await armazem.bytesDaFoto(foto.id);
+      if (!bytes) continue;
+      const extensao = bytes.tipo === 'image/png' ? 'png' : 'jpg';
+      const quando = foto.criadaEm.slice(0, 19).replace(/[:T]/g, '-');
+      const marca = foto.publicar ? 'pode-publicar' : 'so-telao';
+      zip.append(bytes.buffer, {
+        name: `${quando}_${foto.efeito || 'natural'}_${marca}_${foto.id.slice(0, 8)}.${extensao}`,
+      });
+    }
+    await zip.finalize();
+    return undefined;
   }
 
   return res.status(404).json({ ok: false, erro: 'Rota nao encontrada.' });

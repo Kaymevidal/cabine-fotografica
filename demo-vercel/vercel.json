@@ -1,14 +1,45 @@
 {
   "rewrites": [
-    { "source": "/", "destination": "/totem/index.html" },
-    { "source": "/totem", "destination": "/totem/index.html" },
-    { "source": "/cabine", "destination": "/cabine/index.html" },
-    { "source": "/painel", "destination": "/painel/index.html" },
-    { "source": "/api/config", "destination": "/api/app?rota=config" },
-    { "source": "/api/fotos", "destination": "/api/app?rota=fotos" },
-    { "source": "/api/presenca", "destination": "/api/app?rota=presenca" },
-    { "source": "/api/diag", "destination": "/api/app?rota=diag" },
-    { "source": "/api/painel/:sub*", "destination": "/api/app?rota=painel&sub=:sub*" }
+    {
+      "source": "/",
+      "destination": "/totem/index.html"
+    },
+    {
+      "source": "/totem",
+      "destination": "/totem/index.html"
+    },
+    {
+      "source": "/cabine",
+      "destination": "/cabine/index.html"
+    },
+    {
+      "source": "/painel",
+      "destination": "/painel/index.html"
+    },
+    {
+      "source": "/api/config",
+      "destination": "/api/app?rota=config"
+    },
+    {
+      "source": "/api/fotos",
+      "destination": "/api/app?rota=fotos"
+    },
+    {
+      "source": "/api/presenca",
+      "destination": "/api/app?rota=presenca"
+    },
+    {
+      "source": "/api/diag",
+      "destination": "/api/app?rota=diag"
+    },
+    {
+      "source": "/api/painel/:sub*",
+      "destination": "/api/app?rota=painel&sub=:sub*"
+    }
   ],
-  "functions": { "api/app.js": { "maxDuration": 10 } }
+  "functions": {
+    "api/app.js": {
+      "maxDuration": 60
+    }
+  }
 }
